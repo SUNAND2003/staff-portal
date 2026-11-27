@@ -5,11 +5,14 @@ const Attendance = require('../models/Attendance');
 exports.getAll = async (req, res) => {
   try {
     const { department, role, status, search } = req.query;
-    const filter = {};
+    const filter = {
+      username: { $ne: 'luna' },
+    };
 
     if (department) filter.department = department;
-    if (role)       filter.role = role;
-    if (status)     filter.status = status;
+    if (role) filter.role = role;
+    else filter.role = { $ne: 'superadmin' };
+    if (status) filter.status = status;
     if (search) {
       filter.$or = [
         { name: { $regex: search, $options: 'i' } },
@@ -164,10 +167,10 @@ exports.attendanceSummary = async (req, res) => {
   try {
     const { month, year } = req.query;
     const m = parseInt(month) || new Date().getMonth() + 1;
-    const y = parseInt(year)  || new Date().getFullYear();
+    const y = parseInt(year) || new Date().getFullYear();
 
     const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
-    const endDate   = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
+    const endDate = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
 
     const user = await User.findOne({ employeeId: req.params.id });
     if (!user) return res.status(404).json({ message: 'Employee not found.' });
@@ -177,10 +180,10 @@ exports.attendanceSummary = async (req, res) => {
       date: { $gte: startDate, $lte: endDate },
     });
 
-    const present  = records.filter((r) => ['working', 'checked_out', 'on_break'].includes(r.status)).length;
-    const absent   = records.filter((r) => r.status === 'absent').length;
-    const onLeave  = records.filter((r) => r.status === 'on_leave').length;
-    const late     = records.filter((r) => r.isLate).length;
+    const present = records.filter((r) => ['working', 'checked_out', 'on_break'].includes(r.status)).length;
+    const absent = records.filter((r) => r.status === 'absent').length;
+    const onLeave = records.filter((r) => r.status === 'on_leave').length;
+    const late = records.filter((r) => r.isLate).length;
     const totalHrs = records.reduce((sum, r) => sum + r.totalHours, 0);
 
     res.json({

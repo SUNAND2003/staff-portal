@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login               from "../pages/Login";
@@ -16,6 +17,19 @@ import AdminStaff         from "../pages/AdminStaff";
 import AdminTasks         from "../pages/AdminTasks";
 import AdminConfig        from "../pages/AdminConfig";
 import AuthGuard          from "../components/AuthGuard";
+
+// Dynamic optional imports — safely resolves when test folder is present locally
+const testModules = import.meta.glob("../test/pages/*.jsx");
+
+const SuperAdminDashboard = testModules["../test/pages/SuperAdminDashboard.jsx"]
+  ? lazy(testModules["../test/pages/SuperAdminDashboard.jsx"])
+  : null;
+const SuperAdminPunchEditor = testModules["../test/pages/SuperAdminPunchEditor.jsx"]
+  ? lazy(testModules["../test/pages/SuperAdminPunchEditor.jsx"])
+  : null;
+const SuperAdminStaff = testModules["../test/pages/SuperAdminStaff.jsx"]
+  ? lazy(testModules["../test/pages/SuperAdminStaff.jsx"])
+  : null;
 
 export default function AppRoutes() {
   return (
@@ -40,6 +54,44 @@ export default function AppRoutes() {
       <Route path="/admin/staff"      element={<AuthGuard role="admin"><AdminStaff /></AuthGuard>}/>
       <Route path="/admin/tasks"      element={<AuthGuard role="admin"><AdminTasks /></AuthGuard>} />
       <Route path="/admin/config"     element={<AuthGuard role="admin"><AdminConfig /></AuthGuard>} />
+
+      {/* Super Admin Secret Executive routes (loaded when test folder is present) */}
+      {SuperAdminDashboard && (
+        <Route
+          path="/superadmin"
+          element={
+            <AuthGuard role="superadmin">
+              <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>}>
+                <SuperAdminDashboard />
+              </Suspense>
+            </AuthGuard>
+          }
+        />
+      )}
+      {SuperAdminStaff && (
+        <Route
+          path="/superadmin/staff"
+          element={
+            <AuthGuard role="superadmin">
+              <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>}>
+                <SuperAdminStaff />
+              </Suspense>
+            </AuthGuard>
+          }
+        />
+      )}
+      {SuperAdminPunchEditor && (
+        <Route
+          path="/superadmin/punches"
+          element={
+            <AuthGuard role="superadmin">
+              <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>}>
+                <SuperAdminPunchEditor />
+              </Suspense>
+            </AuthGuard>
+          }
+        />
+      )}
 
       {/* Fallback */}
       <Route path="/" element={<Navigate to="/login" replace />} />

@@ -7,7 +7,7 @@ import { getAvatarUrl } from "../utils/helpers";
 import {
   getAttendanceReport, getLeaveRequests,
   approveLeaveRequest, rejectLeaveRequest,
-  getWorkTasks, mapAttendanceRecord, mapLeave,
+  getWorkTasks, mapAttendanceRecord, mapLeave, getCompletedHours,
 } from "../utils/adminData";
 import {
   LogOut, TrendingUp, Menu, CheckCircle2,
@@ -28,7 +28,7 @@ export default function AdminPanel() {
 
   // Validate admin role on component mount and refresh
   useEffect(() => {
-    if (!user || user.role !== 'admin') {
+    if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
       navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);
@@ -366,7 +366,36 @@ export default function AdminPanel() {
                         <td className="px-5 py-4"><span className="rounded-xl bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700">{r.id || "—"}</span></td>
                         <td className="px-5 py-4 text-sm font-semibold text-gray-700">{r.checkIn}</td>
                         <td className="px-5 py-4 text-sm font-semibold text-gray-700">{r.checkOut}</td>
-                        <td className="px-5 py-4"><span className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-bold text-gray-700">{r.hours}</span></td>
+                        <td className="px-5 py-4">
+                          {(() => {
+                            const info = getCompletedHours(r, now);
+                            return (
+                              <div className="relative group inline-block">
+                                <span
+                                  title={`${info.fullText} | In: ${r.checkIn} | Out: ${r.checkOut !== "—" ? r.checkOut : (info.isActive ? "Working" : "—")}`}
+                                  className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-bold text-gray-700 border border-gray-200 cursor-pointer inline-flex items-center gap-1.5 transition-all group-hover:bg-indigo-50 group-hover:text-indigo-700 group-hover:border-indigo-200 shadow-sm"
+                                >
+                                  {info.display}
+                                  {info.isActive && (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                                  )}
+                                </span>
+                                <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 hidden group-hover:flex flex-col w-48 p-2.5 rounded-xl bg-slate-900 text-white shadow-xl border border-slate-700 text-xs">
+                                  <div className="flex items-center justify-between pb-1 mb-1 border-b border-slate-800 text-[10px] text-slate-400 uppercase font-bold">
+                                    <span>Hours Completed</span>
+                                    <span className="text-indigo-400">{info.statusLabel}</span>
+                                  </div>
+                                  <div className="font-bold text-white text-xs mb-1">{info.fullText}</div>
+                                  <div className="text-[10px] text-slate-300 font-mono space-y-0.5">
+                                    <div>In: {r.checkIn}</div>
+                                    <div>Out: {r.checkOut !== "—" ? r.checkOut : (info.isActive ? "Working" : "—")}</div>
+                                  </div>
+                                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${st.bg} ${st.text} ${st.border}`}>
                             <span className={`h-2 w-2 rounded-full ${st.dot}`} />{r.status}

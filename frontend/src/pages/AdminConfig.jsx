@@ -13,7 +13,7 @@ export default function AdminConfig() {
 
   // Validate admin role
   useEffect(() => {
-    if (!user || user.role !== 'admin') {
+    if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
       navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);

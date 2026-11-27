@@ -1,6 +1,7 @@
 const Punch = require('../models/Punch');
 const Attendance = require('../models/Attendance');
 const WorkingHours = require('../models/WorkingHours');
+const User = require('../models/User');
 const { todayStr } = require('../utils/dateHelpers');
 const { getClientIp, isIpAllowed, getEffectiveNetworkConfig } = require('../middleware/verifyCompanyNetwork');
 
@@ -284,15 +285,25 @@ exports.getLivePunches = async (req, res) => {
   try {
     const { limit = 50, skip = 0 } = req.query;
 
-    const punches = await Punch.find({
+    const admins = await User.find({ role: { $in: ['admin', 'superadmin'] } }).select('_id employeeId');
+    const adminIds = admins.map((a) => a._id);
+    const adminEmpIds = admins.map((a) => a.employeeId).filter(Boolean);
+
+    const filter = {
       date: todayStr(),
-    })
+      employee: { $nin: adminIds },
+    };
+    if (adminEmpIds.length > 0) {
+      filter.employeeId = { $nin: adminEmpIds };
+    }
+
+    const punches = await Punch.find(filter)
       .sort({ timestamp: -1 })
       .limit(parseInt(limit))
       .skip(parseInt(skip))
       .select('_id employee employeeId employeeName action status timestamp date');
 
-    const total = await Punch.countDocuments({ date: todayStr() });
+    const total = await Punch.countDocuments(filter);
 
     res.json({
       success: true,
@@ -348,8 +359,18 @@ exports.getAllPunches = async (req, res) => {
   try {
     const { date, startDate, endDate, limit = 100, skip = 0, employeeId } = req.query;
 
-    const filter = {};
-    if (employeeId) filter.employeeId = employeeId;
+    const admins = await User.find({ role: { $in: ['admin', 'superadmin'] } }).select('_id employeeId');
+    const adminIds = admins.map((a) => a._id);
+    const adminEmpIds = admins.map((a) => a.employeeId).filter(Boolean);
+
+    const filter = {
+      employee: { $nin: adminIds },
+    };
+    if (employeeId) {
+      filter.employeeId = employeeId;
+    } else if (adminEmpIds.length > 0) {
+      filter.employeeId = { $nin: adminEmpIds };
+    }
 
     if (date === 'all') {
       // no date filter — fetch everything
@@ -371,9 +392,15 @@ exports.getAllPunches = async (req, res) => {
 
     // ── Fetch from Attendance collection (covers days with no Punch records) ─
     // Build attendance filter — Attendance uses employee ObjectId, not employeeId string
-    const attFilter = {};
+    const attFilter = {
+      employee: { $nin: adminIds },
+    };
     if (filter.date) attFilter.date = filter.date;                 // same $gte/$lte or exact
-    if (employeeId)  attFilter.employeeId = employeeId;            // denormalized string field
+    if (employeeId) {
+      attFilter.employeeId = employeeId;
+    } else if (adminEmpIds.length > 0) {
+      attFilter.employeeId = { $nin: adminEmpIds };
+    }
 
     const attDocs = await Attendance.find(attFilter)
       .populate('employee', 'name employeeId')

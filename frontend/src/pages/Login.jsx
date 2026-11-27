@@ -108,7 +108,13 @@ export default function Login() {
   // Already logged in → redirect
   useEffect(() => {
     if (isAuthenticated && user) {
-      navigate(user.role === "admin" ? "/admin" : "/dashboard", { replace: true });
+      if (user.role === "superadmin") {
+        navigate("/superadmin", { replace: true });
+      } else if (user.role === "admin" || user.role === "manager") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
     }
   }, [isAuthenticated, user, navigate]);
 
@@ -123,7 +129,8 @@ export default function Login() {
     const result = await login({ username: username.trim(), password });
     if (result.success) {
       const actualRole = result.user?.role;
-      const isAdminRole = actualRole === "admin" || actualRole === "manager";
+      const isSuperAdminRole = actualRole === "superadmin";
+      const isAdminRole = actualRole === "admin" || actualRole === "manager" || isSuperAdminRole;
 
       // Role-tab mismatch guard
       if (role === "admin" && !isAdminRole) {
@@ -137,7 +144,12 @@ export default function Login() {
         return;
       }
 
-      const dest = isAdminRole ? "/admin" : "/dashboard";
+      let dest = "/dashboard";
+      if (isSuperAdminRole) {
+        dest = "/superadmin";
+      } else if (isAdminRole) {
+        dest = "/admin";
+      }
       navigate(dest, { replace: true });
     }
   };

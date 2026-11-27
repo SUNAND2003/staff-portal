@@ -9,17 +9,28 @@ export default function AuthGuard({ children, role, adminRedirect }) {
     return <Navigate to="/login" replace />;
   }
 
-  // Role-restricted routes (e.g. role="admin")
+  // Role-restricted routes
+  if (role === 'superadmin') {
+    if (user.role !== 'superadmin') {
+      return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
+    }
+  }
+
   if (role === 'admin') {
-    if (!['admin', 'manager'].includes(user.role)) {
+    if (!['admin', 'manager', 'superadmin'].includes(user.role)) {
       // Employee tried to access admin route → send to their dashboard
       return <Navigate to="/dashboard" replace />;
     }
   }
 
-  // Admin trying to access employee route (e.g. /dashboard) → redirect to admin view
-  if (adminRedirect && user.role === 'admin') {
-    return <Navigate to={adminRedirect} replace />;
+  // Admin or Super Admin trying to access employee route (e.g. /dashboard) → redirect
+  if (adminRedirect) {
+    if (user.role === 'superadmin') {
+      return <Navigate to="/superadmin" replace />;
+    }
+    if (user.role === 'admin') {
+      return <Navigate to={adminRedirect} replace />;
+    }
   }
 
   return children;

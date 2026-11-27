@@ -135,6 +135,8 @@ const patch  = (path, body)   => request('PATCH',  path, body);
 const del    = (path)         => request('DELETE', path);
 const upload = (path, form)   => request('POST',   path, form, true);
 
+export { get, post, patch, del, upload };
+
 // ─── Keep mock data exports so existing imports don't break ───────────────────
 export { generateId, mockDelay } from '../utils/helpers';
 

@@ -4,8 +4,8 @@ import toast from "react-hot-toast";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
 import { getAvatarUrl } from "../utils/helpers";
-import { mapAttendanceRecord } from "../utils/adminData";
-import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock } from "lucide-react";
+import { mapAttendanceRecord, getCompletedHours } from "../utils/adminData";
+import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock, ChevronDown } from "lucide-react";
 import { attendanceAPI, punchAPI, employeeAPI } from "../services/api";
 const ACTION_STYLE = {
   "Punch In":    { pill: "bg-emerald-100 text-emerald-700 border border-emerald-200", dot: "bg-emerald-500", label: "Punch In"    },
@@ -36,7 +36,7 @@ export default function AdminAttendance() {
 
   // Validate admin role
   useEffect(() => {
-    if (!user || user.role !== 'admin') {
+    if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
       navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);
@@ -52,6 +52,7 @@ export default function AdminAttendance() {
   const [attendance,        setAttendance]        = useState([]);
   const [liveFeed,          setLiveFeed]          = useState([]);
   const [loading,           setLoading]           = useState(true);
+  const [refreshing,        setRefreshing]        = useState(false);
   const [exporting,         setExporting]         = useState(false);
   const [exportingPunch,    setExportingPunch]    = useState(false);
   const [exportMode,        setExportMode]        = useState("range"); // "range" | "month" | "all"
@@ -80,8 +81,9 @@ export default function AdminAttendance() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
- const reload = useCallback(async () => {
-  setLoading(true);
+ const reload = useCallback(async (isSilent = false) => {
+  if (!isSilent) setLoading(true);
+  setRefreshing(true);
   try {
     // Attendance table — check-in/check-out summary per employee
     const records = await attendanceAPI.getAllAttendance();
@@ -115,7 +117,8 @@ export default function AdminAttendance() {
   } catch (e) {
     console.error("AdminAttendance reload error:", e);
   } finally {
-    setLoading(false);
+    if (!isSilent) setLoading(false);
+    setRefreshing(false);
   }
 }, []);
 
@@ -126,6 +129,7 @@ useEffect(() => {
   employeeAPI.getAll({ status: "active", limit: 1000 })
     .then((data) => {
       const list = (data?.employees || data || [])
+        .filter((e) => e.role === "employee")
         .map((e) => ({ id: e.employeeId || e._id, name: e.name }))
         .filter((e) => e.id && e.name)
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -134,9 +138,9 @@ useEffect(() => {
     .catch(() => {});
 }, []);
 
-// Poll every 5 seconds — much faster live updates across browsers
+// Poll every 20 seconds — live updates across browsers
 useEffect(() => {
-  const id = setInterval(reload, 5000);
+  const id = setInterval(() => reload(true), 20000);
   return () => clearInterval(id);
 }, [reload]);
 
@@ -382,8 +386,8 @@ useEffect(() => {
                     </div>
                   )}
                 </Link>
-                <button onClick={reload} className="rounded-xl border border-white/10 bg-white/10 p-3 text-white transition-all hover:bg-white/20">
-                  <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+                <button onClick={() => reload(false)} className="rounded-xl border border-white/10 bg-white/10 p-3 text-white transition-all hover:bg-white/20">
+                  <RefreshCw size={16} className={refreshing || loading ? "animate-spin" : ""} />
                 </button>
               </div>
             </div>
@@ -397,7 +401,7 @@ useEffect(() => {
               <div className="flex flex-col gap-4 border-b border-gray-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <h2 className="text-2xl font-black text-gray-900">Attendance Report</h2>
-                  <p className="mt-1 text-sm text-gray-500">Updated live — auto-refreshes every 5 seconds</p>
+                  <p className="mt-1 text-sm text-gray-500">Updated live — auto-refreshes every 20 seconds</p>
                 </div>
                 <div className="flex flex-col gap-3 w-full lg:w-auto lg:flex-row lg:items-center">
                   <div className="relative w-full lg:w-72">
@@ -431,9 +435,18 @@ useEffect(() => {
                       <div key={r.id ?? i} className="p-4 space-y-3 bg-white">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-10 w-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                              {r.name?.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "E"}
-                            </div>
+                            {getAvatarUrl(r.avatar || r.avatarUrl) ? (
+                              <img
+                                src={getAvatarUrl(r.avatar || r.avatarUrl)}
+                                alt={r.name}
+                                className="h-10 w-10 rounded-full object-cover border border-gray-200 shrink-0"
+                                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
+                                {r.name?.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "E"}
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <p className="text-sm font-bold text-gray-900 truncate">{r.name}</p>
                               <p className="text-xs text-gray-500 truncate">{r.department || "Staff"}</p>
@@ -455,7 +468,17 @@ useEffect(() => {
                           </div>
                           <div>
                             <span className="text-[10px] text-gray-400 font-bold block uppercase">Hours</span>
-                            <span className="font-bold text-indigo-600">{r.hours}</span>
+                            {(() => {
+                              const info = getCompletedHours(r, now);
+                              return (
+                                <span className="font-bold text-indigo-600 flex items-center justify-center gap-1">
+                                  {info.display}
+                                  {info.isActive && (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                                  )}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -497,14 +520,74 @@ useEffect(() => {
                             <td className="px-5 py-4"><span className="rounded-xl bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700 border border-indigo-200">{r.id}</span></td>
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
-                                <img src={`https://i.pravatar.cc/40?img=${r.avatar || 20}`} alt="" className="h-9 w-9 rounded-full border border-gray-200" />
+                                {getAvatarUrl(r.avatar || r.avatarUrl) ? (
+                                  <img
+                                    src={getAvatarUrl(r.avatar || r.avatarUrl)}
+                                    alt={r.name}
+                                    className="h-9 w-9 rounded-full object-cover border border-gray-200 shrink-0"
+                                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                  />
+                                ) : (
+                                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white shadow-sm">
+                                    {r.name?.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "E"}
+                                  </div>
+                                )}
                                 <span className="font-semibold text-gray-800">{r.name}</span>
                               </div>
                             </td>
                             <td className="px-5 py-4 text-gray-500">{r.department}</td>
                             <td className="px-5 py-4 font-semibold text-gray-700">{r.checkIn}</td>
                             <td className="px-5 py-4 font-semibold text-gray-700">{r.checkOut}</td>
-                            <td className="px-5 py-4"><span className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-bold text-gray-700 border border-gray-200">{r.hours}</span></td>
+                            <td className="px-5 py-4">
+                              {(() => {
+                                const info = getCompletedHours(r, now);
+                                return (
+                                  <div className="relative group inline-block">
+                                    <span
+                                      title={`${info.fullText} | In: ${r.checkIn} | Out: ${r.checkOut !== "—" ? r.checkOut : (info.isActive ? "Working" : "—")}`}
+                                      className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-bold text-gray-700 border border-gray-200 cursor-pointer inline-flex items-center gap-1.5 transition-all group-hover:bg-indigo-50 group-hover:text-indigo-700 group-hover:border-indigo-200 shadow-sm"
+                                    >
+                                      {info.display}
+                                      {info.isActive && (
+                                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                                      )}
+                                    </span>
+
+                                    {/* Tooltip Card on Hover */}
+                                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 z-50 hidden group-hover:flex flex-col w-52 p-3 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700 text-xs">
+                                      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+                                        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Hours Completed</span>
+                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${info.isActive ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-slate-800 text-slate-300"}`}>
+                                          {info.statusLabel}
+                                        </span>
+                                      </div>
+                                      <div className="text-sm font-extrabold text-white mb-2 flex items-center gap-1.5">
+                                        <Clock size={13} className="text-indigo-400 shrink-0" />
+                                        <span>{info.fullText}</span>
+                                      </div>
+                                      <div className="space-y-1 text-[11px] text-slate-300 font-mono">
+                                        <div className="flex justify-between">
+                                          <span className="text-slate-400 font-sans">Check In:</span>
+                                          <span className="font-semibold text-white">{r.checkIn || "—"}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-slate-400 font-sans">Check Out:</span>
+                                          <span className="font-semibold text-white">{r.checkOut !== "—" ? r.checkOut : (info.isActive ? "Working (Live)" : "—")}</span>
+                                        </div>
+                                        {info.breakText && (
+                                          <div className="flex justify-between">
+                                            <span className="text-slate-400 font-sans">Break:</span>
+                                            <span className="font-semibold text-amber-300">{info.breakText}</span>
+                                          </div>
+                                        )}
+                                      </div>
+                                      {/* Arrow */}
+                                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </td>
                             <td className="px-5 py-4">
                               {r._raw?._id ? (
                                 <select
@@ -586,15 +669,15 @@ useEffect(() => {
             </div>
 
             {/* PUNCH LOG EXPORT */}
-            <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-              <div className="border-b border-gray-100 px-6 py-5">
+            <div className="relative rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+              <div className="border-b border-gray-100 px-6 py-5 rounded-t-[32px]">
                 <h2 className="text-2xl font-black text-gray-900">Export Punch Log</h2>
                 <p className="mt-1 text-sm text-gray-500">Download all employee punch events as CSV</p>
               </div>
               <div className="flex flex-col gap-4 px-6 py-6 sm:flex-row sm:items-end sm:flex-wrap">
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5 shrink-0">
                   <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Export Range</label>
-                  <div className="flex gap-2">
+                  <div className="inline-flex h-11 items-center gap-1 rounded-2xl border border-gray-200 bg-slate-100 p-1">
                     {[
                       { key: "range", label: "Date Range" },
                       { key: "month", label: "Month" },
@@ -604,10 +687,10 @@ useEffect(() => {
                         key={key}
                         type="button"
                         onClick={() => { setExportMode(key); setSelectedEmployee(null); setEmpSearch(""); }}
-                        className={`rounded-xl px-4 py-2 text-xs font-bold border transition-all ${
+                        className={`h-9 rounded-xl px-3.5 text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                           exportMode === key
-                            ? "bg-gray-900 text-white border-gray-900 shadow-sm"
-                            : "bg-white text-gray-600 border-gray-200 hover:bg-slate-50"
+                            ? "bg-gray-900 text-white shadow-sm font-black"
+                            : "text-gray-600 hover:text-gray-900 hover:bg-white/60"
                         }`}
                       >
                         {label}
@@ -617,23 +700,23 @@ useEffect(() => {
                 </div>
 
                 {exportMode === "month" && (
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1.5 shrink-0">
                     <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Select Month</label>
                     <div className="relative">
                       <input
                         type="month"
                         value={exportMonth}
                         onChange={(e) => setExportMonth(e.target.value)}
-                        className="rounded-2xl border border-gray-200 bg-slate-50 py-3 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white"
+                        className="h-11 w-full sm:w-48 rounded-2xl border border-gray-200 bg-slate-50 py-2.5 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white cursor-pointer"
                       />
-                      <Calendar size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <Calendar size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                     </div>
                   </div>
                 )}
 
                 {exportMode === "range" && (
                   <>
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1.5 shrink-0">
                       <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Start Date</label>
                       <div className="relative">
                         <input
@@ -641,13 +724,13 @@ useEffect(() => {
                           value={punchExportDate}
                           max={punchExportEndDate}
                           onChange={(e) => setPunchExportDate(e.target.value)}
-                          className="rounded-2xl border border-gray-200 bg-slate-50 py-3 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white"
+                          className="h-11 w-full sm:w-40 rounded-2xl border border-gray-200 bg-slate-50 py-2.5 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white cursor-pointer"
                         />
-                        <Calendar size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <Calendar size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1.5 shrink-0">
                       <label className="text-xs font-bold uppercase tracking-widest text-gray-400">End Date</label>
                       <div className="relative">
                         <input
@@ -655,20 +738,26 @@ useEffect(() => {
                           value={punchExportEndDate}
                           min={punchExportDate}
                           onChange={(e) => setPunchExportEndDate(e.target.value)}
-                          className="rounded-2xl border border-gray-200 bg-slate-50 py-3 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white"
+                          className="h-11 w-full sm:w-40 rounded-2xl border border-gray-200 bg-slate-50 py-2.5 pl-4 pr-10 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white cursor-pointer"
                         />
-                        <Calendar size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <Calendar size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                       </div>
                     </div>
                   </>
                 )}
                 
                 {/* EMPLOYEE FILTER — autocomplete */}
-                <div className="flex flex-col gap-1.5" ref={empDropRef}>
-                  <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Employee</label>
+                <div className="flex flex-col gap-1.5 flex-1 min-w-[240px] relative" ref={empDropRef}>
+                  <label className="text-xs font-bold uppercase tracking-widest text-gray-400 flex items-center justify-between">
+                    <span>Employee Filter</span>
+                    {selectedEmployee && (
+                      <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
+                        ID: {selectedEmployee.id}
+                      </span>
+                    )}
+                  </label>
                   <div className="relative">
-                    {/* Input always visible — shows selected name or search text */}
-                    <User size={14} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10" />
+                    <User size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 z-10" />
                     <input
                       type="text"
                       value={selectedEmployee ? selectedEmployee.name : empSearch}
@@ -678,48 +767,85 @@ useEffect(() => {
                         setEmpDropOpen(true);
                       }}
                       onFocus={() => setEmpDropOpen(true)}
-                      placeholder="All Employees"
-                      className="w-full min-w-[220px] rounded-2xl border border-gray-200 bg-slate-50 py-3 pl-10 pr-9 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white placeholder-gray-400"
+                      onClick={() => setEmpDropOpen(true)}
+                      placeholder="All Employees (Entire Team)"
+                      className="h-11 w-full rounded-2xl border border-gray-200 bg-slate-50 py-2.5 pl-10 pr-16 text-sm font-semibold text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white placeholder-gray-400 cursor-pointer"
                     />
-                    {(selectedEmployee || empSearch) && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 z-10">
+                      {(selectedEmployee || empSearch) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedEmployee(null);
+                            setEmpSearch("");
+                            setEmpDropOpen(false);
+                          }}
+                          className="rounded-full p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-all cursor-pointer"
+                          title="Clear employee filter"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => { setSelectedEmployee(null); setEmpSearch(""); setEmpDropOpen(false); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 hover:bg-gray-200"
+                        onClick={() => setEmpDropOpen((prev) => !prev)}
+                        className="text-gray-400 hover:text-gray-700 p-0.5 cursor-pointer"
+                        title="Toggle employee list"
                       >
-                        <X size={13} className="text-gray-400" />
+                        <ChevronDown size={15} className={`transition-transform duration-200 ${empDropOpen ? "rotate-180" : ""}`} />
                       </button>
-                    )}
+                    </div>
 
-                    {/* Suggestion list */}
+                    {/* Suggestion list — Drop-Up (opens upwards so it is always fully visible) */}
                     {empDropOpen && (
-                      <div className="absolute z-20 mt-2 w-full min-w-[240px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
-                        <div className="max-h-52 overflow-y-auto">
+                      <div className="absolute left-0 bottom-full mb-2 w-full min-w-[280px] rounded-2xl border border-gray-200 bg-white shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
+                        <div className="p-2.5 border-b border-gray-100 bg-slate-50 flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                          <span>Select Staff Member</span>
+                          <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 text-[10px]">{filteredEmpList.length} employees</span>
+                        </div>
+                        <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
                           {/* "All Employees" option always first */}
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => { setSelectedEmployee(null); setEmpSearch(""); setEmpDropOpen(false); }}
-                            className={`flex w-full items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-slate-50 ${!selectedEmployee && !empSearch ? "font-bold text-gray-900 bg-slate-50" : "text-gray-500"}`}
+                            className={`flex w-full items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${!selectedEmployee && !empSearch ? "font-bold text-white bg-gray-900 shadow-sm" : "text-gray-700 hover:bg-slate-100"}`}
                           >
-                            <User size={13} className="text-gray-400 shrink-0" />
-                            All Employees
+                            <span className="flex items-center gap-2">
+                              <User size={13} className={!selectedEmployee && !empSearch ? "text-white" : "text-gray-400"} />
+                              All Employees (Entire Team)
+                            </span>
+                            {!selectedEmployee && !empSearch && (
+                              <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold">Selected</span>
+                            )}
                           </button>
 
                           {filteredEmpList.length === 0 ? (
-                            <p className="px-4 py-3 text-xs text-gray-400">No employees found</p>
-                          ) : filteredEmpList.map((e) => (
-                            <button
-                              key={e.id}
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => { setSelectedEmployee(e); setEmpSearch(""); setEmpDropOpen(false); }}
-                              className={`flex w-full items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-slate-50 ${selectedEmployee?.id === e.id ? "font-bold text-gray-900 bg-indigo-50" : "text-gray-700"}`}
-                            >
-                              <span className="rounded-lg bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200 shrink-0">{e.id}</span>
-                              <span className="truncate">{e.name}</span>
-                            </button>
-                          ))}
+                            <div className="py-6 text-center text-xs text-gray-400">
+                              <p className="font-semibold text-gray-500">No employees found</p>
+                              <p className="text-[11px] mt-0.5">Try searching with another name or ID</p>
+                            </div>
+                          ) : filteredEmpList.map((e) => {
+                            const isSelected = selectedEmployee?.id === e.id;
+                            return (
+                              <button
+                                key={e.id}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => { setSelectedEmployee(e); setEmpSearch(""); setEmpDropOpen(false); }}
+                                className={`flex w-full items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${isSelected ? "font-bold text-indigo-900 bg-indigo-50 border border-indigo-200" : "text-gray-700 hover:bg-slate-50"}`}
+                              >
+                                <span className="flex items-center gap-2.5 truncate">
+                                  <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-bold text-gray-600 border border-gray-200 shrink-0">{e.id}</span>
+                                  <span className="truncate">{e.name}</span>
+                                </span>
+                                {isSelected && (
+                                  <span className="text-[10px] font-bold text-indigo-600 bg-indigo-100 px-2 py-0.5 rounded-full">Active</span>
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -727,9 +853,10 @@ useEffect(() => {
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleExportPunchLog}
                   disabled={exportingPunch}
-                  className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-7 py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  className="h-11 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-7 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <Download size={16} />
                   {exportingPunch
@@ -740,7 +867,7 @@ useEffect(() => {
                         ? `Download ${exportMonth}${selectedEmployee ? ` · ${selectedEmployee.name}` : ""}`
                         : `Download CSV${selectedEmployee ? ` · ${selectedEmployee.name}` : ""}`}
                 </button>
-                <p className="text-xs text-gray-400 sm:ml-auto sm:text-right">
+                <p className="text-xs text-gray-400 sm:ml-auto sm:text-right shrink-0">
                   Includes: Punch In, Punch Out,<br className="hidden sm:block" /> Break Start &amp; Break End events
                 </p>
               </div>

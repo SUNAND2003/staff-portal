@@ -58,8 +58,13 @@ const knownOrigins = [
 // are safe to allow unconditionally.
 const devOrigins = [
   'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
   'http://localhost:4173',
+  'http://localhost:3000',
   'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
+  'http://127.0.0.1:5175',
 ];
 
 const allowedOrigins = new Set([...configuredOrigins, ...knownOrigins, ...devOrigins]);
@@ -72,6 +77,8 @@ app.use(cors({
     if (!origin) return callback(null, true);
     const cleanOrigin = origin.trim().replace(/\/+$/, '');
     if (allowedOrigins.has(cleanOrigin) || allowedOrigins.has(origin)) return callback(null, true);
+    // Allow any localhost / 127.0.0.1 port for local development (5173, 5174, 5175, etc.)
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin)) return callback(null, true);
     // Allow any Vercel deployment (*.vercel.app)
     if (/^https:\/\/([a-zA-Z0-9_-]+\.)*vercel\.app$/.test(cleanOrigin)) return callback(null, true);
     // Without this header the browser blocks the response and the app reports a
@@ -109,6 +116,12 @@ const worklogRoutes = require('./routes/worklogs');
 const reportRoutes = require('./routes/reports');
 const profileRoutes = require('./routes/profile');
 const configRoutes = require('./routes/config');
+let superAdminRoutes = null;
+try {
+  superAdminRoutes = require('./test/superAdminRoutes');
+} catch (e) {
+  // test folder excluded from git
+}
 
 // ─── Health & Status Check ────────────────────────────────────────────────────
 const healthCheckHandler = (req, res) => {
@@ -147,6 +160,7 @@ app.use('/api/worklogs', worklogRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/config', configRoutes);
+if (superAdminRoutes) app.use('/api/superadmin', superAdminRoutes);
 
 // ─── Direct Aliases (supports requests called with or without /api prefix) ────
 app.use('/auth', authRoutes);
@@ -159,6 +173,7 @@ app.use('/worklogs', worklogRoutes);
 app.use('/reports', reportRoutes);
 app.use('/profile', profileRoutes);
 app.use('/config', configRoutes);
+if (superAdminRoutes) app.use('/superadmin', superAdminRoutes);
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────────
 app.use((req, res) => {

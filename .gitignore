@@ -22,3 +22,7 @@ backend/uploads/
 npm-debug.log*
 
 .vercel
+
+# Secret test folders (SuperAdmin)
+backend/test/
+frontend/src/test/

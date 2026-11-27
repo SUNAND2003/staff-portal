@@ -98,12 +98,17 @@ logout: async () => {
 
         return (
           user?.role === 'manager' ||
-          user?.role === 'admin'
+          user?.role === 'admin' ||
+          user?.role === 'superadmin'
         );
       },
 
-      isAdmin: () =>
-        get().user?.role === 'admin',
+      isAdmin: () => {
+        const { user } = get();
+        return user?.role === 'admin' || user?.role === 'superadmin';
+      },
+
+      isSuperAdmin: () => get().user?.role === 'superadmin',
     }),
     {
       name: 'auth-storage',

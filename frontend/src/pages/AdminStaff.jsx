@@ -42,7 +42,7 @@ export default function AdminStaff() {
 
   // Validate admin role on component mount
   useEffect(() => {
-    if (!user || user.role !== 'admin') {
+    if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
       navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);

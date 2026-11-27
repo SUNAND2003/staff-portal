@@ -32,6 +32,80 @@ const STATUS_MAP = {
   on_leave:    "On Leave",
 };
 
+// ── getCompletedHours ────────────────────────────────────────────────────────
+export const getCompletedHours = (r, nowTime = new Date()) => {
+  const raw = r?._raw || r || {};
+  const checkInVal = raw.checkIn || r?.checkIn;
+  const checkOutVal = raw.checkOut || r?.checkOut;
+
+  const hasCheckIn = Boolean(checkInVal && checkInVal !== "—");
+  const hasCheckOut = Boolean(checkOutVal && checkOutVal !== "—");
+
+  if (!hasCheckIn) {
+    return {
+      display: "—",
+      fullText: "No hours recorded today",
+      statusLabel: "Not Checked In",
+      isActive: false,
+      breakText: null,
+      hours: 0,
+      mins: 0,
+    };
+  }
+
+  let totalSec = 0;
+  let isActive = false;
+
+  if (hasCheckOut) {
+    if (typeof raw.workSeconds === "number" && raw.workSeconds > 0) {
+      totalSec = raw.workSeconds;
+    } else if (typeof raw.totalHours === "number" && raw.totalHours > 0) {
+      totalSec = Math.round(raw.totalHours * 3600);
+    } else if (raw.checkIn && raw.checkOut) {
+      const start = new Date(raw.checkIn).getTime();
+      const end = new Date(raw.checkOut).getTime();
+      if (!isNaN(start) && !isNaN(end) && end >= start) {
+        totalSec = Math.max(0, Math.floor((end - start) / 1000) - (raw.breakSeconds || 0));
+      }
+    }
+  } else {
+    // Checked in, but not checked out yet -> Active live work
+    isActive = true;
+    if (raw.checkIn) {
+      const start = new Date(raw.checkIn).getTime();
+      const nowMs = (nowTime instanceof Date ? nowTime : new Date(nowTime)).getTime();
+      if (!isNaN(start) && nowMs >= start) {
+        totalSec = Math.max(0, Math.floor((nowMs - start) / 1000) - (raw.breakSeconds || 0));
+      }
+    } else if (typeof raw.totalHours === "number" && raw.totalHours > 0) {
+      totalSec = Math.round(raw.totalHours * 3600);
+    }
+  }
+
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+
+  const display = `${hours}h ${mins}m`;
+  const fullText = `${hours} hr${hours !== 1 ? "s" : ""} ${mins} min${mins !== 1 ? "s" : ""} completed`;
+
+  const statusLabel = isActive
+    ? (raw.status === "on_break" || r?.status === "On Break" ? "On Break (Live)" : "In Progress (Live)")
+    : "Completed";
+
+  const breakSec = raw.breakSeconds || 0;
+  const breakText = breakSec > 0 ? `${Math.floor(breakSec / 60)} mins` : null;
+
+  return {
+    display,
+    fullText,
+    statusLabel,
+    isActive,
+    breakText,
+    hours,
+    mins,
+  };
+};
+
 // ── mapAttendanceRecord ───────────────────────────────────────────────────────
 // Handles two backend shapes:
 //
@@ -50,22 +124,26 @@ export const mapAttendanceRecord = (r) => {
   const department = empObj.department || r.department                    || "—";
   // employeeId is stored as String on the Attendance doc itself (denormalized)
   const empId      = r.employeeId      || empObj.employeeId               || "—";
-  const avatar     = empObj.avatar     ?? r.avatar        ?? null;
+  const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
   // ✅ FIX: derive a clean display status including "Late" for late check-ins
   let displayStatus = STATUS_MAP[r.status] || "Absent";
   if (r.isLate && displayStatus === "Present") displayStatus = "Late";
+
+  const completed = getCompletedHours(r, new Date());
 
   return {
     id:         empId,
     name,
     department,
     avatar,
+    avatarUrl:  avatar,
 
     checkIn:    r.checkIn  ? new Date(r.checkIn).toLocaleTimeString("en-IN",  { hour: "2-digit", minute: "2-digit" }) : "—",
     checkOut:   r.checkOut ? new Date(r.checkOut).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—",
-    // totalHours is a Number stored on the Attendance doc (set on checkOut)
-    hours:      r.totalHours ? `${r.totalHours}h` : "—",
+    // Clean formatted hours completed
+    hours:      completed.display,
+    hoursCompleted: completed.fullText,
     status:     displayStatus,
 
     // ✅ rawDate: prefer r.date (YYYY-MM-DD string from schema) for TZ-safe filtering

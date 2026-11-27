@@ -11,8 +11,9 @@ const useAuth = () => {
   const updateUser = useAuthStore((s) => s.updateUser);
   const clearError = useAuthStore((s) => s.clearError);
 
-  const isManager = user?.role === 'manager' || user?.role === 'admin';
-  const isAdmin = user?.role === 'admin';
+  const isSuperAdmin = user?.role === 'superadmin';
+  const isAdmin = user?.role === 'admin' || isSuperAdmin;
+  const isManager = user?.role === 'manager' || isAdmin;
 
   return {
     user,
@@ -20,6 +21,7 @@ const useAuth = () => {
     isAuthenticated,
     isLoading,
     error,
+    isSuperAdmin,
     isManager,
     isAdmin,
     login,

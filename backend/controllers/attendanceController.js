@@ -205,10 +205,13 @@ exports.getAllAttendance = async (req, res) => {
       .populate('employee', 'name employeeId department designation avatar role status')
       .sort({ checkIn: -1 });
 
-    // Filter by department if requested
-    const filtered = department
-      ? records.filter((r) => r.employee?.department === department)
-      : records;
+    // Strictly filter out admins/superadmins — attendance is only for employees
+    const filtered = records.filter((r) => {
+      if (!r.employee) return false;
+      if (r.employee.role === 'admin' || r.employee.role === 'superadmin') return false;
+      if (department && r.employee.department !== department) return false;
+      return true;
+    });
 
     res.json(filtered);
   } catch (err) {
