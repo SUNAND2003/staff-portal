@@ -4,6 +4,7 @@ const Task       = require('../models/Task');
 const WorkLog    = require('../models/WorkLog');
 const User       = require('../models/User');
 const { getDatesInMonth, getWeekRange, toDateStr } = require('../utils/dateHelpers');
+const { ensureSundayLeaveForEmployee, ensureSundayLeaveForAllEmployees } = require('../utils/sundayLeave');
 
 // ─── GET /api/reports  ────────────────────────────────────────────────────────
 // Query: filter=today|week|month|custom, from, to, employeeId
@@ -34,8 +35,12 @@ exports.getReport = async (req, res) => {
     const empFilter = {};
     if (req.user.role === 'employee') {
       empFilter.employee = req.user._id;
+      await ensureSundayLeaveForEmployee(req.user._id, req.user.employeeId, startDate, endDate);
     } else if (employeeId) {
       empFilter.employee = employeeId;
+      await ensureSundayLeaveForEmployee(employeeId, null, startDate, endDate);
+    } else {
+      await ensureSundayLeaveForAllEmployees(startDate, endDate);
     }
 
     const attendanceFilter = { ...empFilter, date: { $gte: startDate, $lte: endDate } };
@@ -55,7 +60,7 @@ exports.getReport = async (req, res) => {
 
     // ── Attendance stats ──
     const presentDays = attendance.filter((r) => r.checkIn).length;
-    const absentDays  = attendance.filter((r) => !r.checkIn).length;
+    const absentDays  = attendance.filter((r) => !r.checkIn && r.status !== 'on_leave').length;
     const lateDays    = attendance.filter((r) => r.isLate).length;
     const totalHours  = attendance.reduce((s, r) => s + (r.totalHours || 0), 0);
     const totalBreak  = attendance.reduce((s, r) => s + (r.breakSeconds || 0), 0) / 3600;
@@ -91,7 +96,7 @@ exports.getReport = async (req, res) => {
       hours:  Math.round((r.totalHours || 0) * 10) / 10,
       status: r.checkIn
         ? (r.isLate ? 'late' : 'present')
-        : 'absent',
+        : (r.status === 'on_leave' ? 'on_leave' : 'absent'),
     }));
 
     res.json({
@@ -119,6 +124,7 @@ exports.getReport = async (req, res) => {
 exports.getAdminReport = async (req, res) => {
   try {
     const today = toDateStr(new Date());
+    await ensureSundayLeaveForAllEmployees(today, today);
 
     const [totalEmployees, todayAttendance, pendingLeaves, openTasks] = await Promise.all([
       User.countDocuments({ role: { $ne: 'admin' }, status: 'active' }),
@@ -129,7 +135,8 @@ exports.getAdminReport = async (req, res) => {
 
     const present  = todayAttendance.filter((a) => a.checkIn).length;
     const onBreak  = todayAttendance.filter((a) => a.status === 'on_break').length;
-    const absent   = totalEmployees - present;
+    const onLeave  = todayAttendance.filter((a) => a.status === 'on_leave').length;
+    const absent   = Math.max(0, totalEmployees - present - onLeave);
 
     res.json({
       totalEmployees,

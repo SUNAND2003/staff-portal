@@ -2,7 +2,7 @@ const Punch = require('../models/Punch');
 const Attendance = require('../models/Attendance');
 const WorkingHours = require('../models/WorkingHours');
 const User = require('../models/User');
-const { todayStr } = require('../utils/dateHelpers');
+const { todayStr, isLateCheckIn, isSundayDateStr } = require('../utils/dateHelpers');
 const { getClientIp, isIpAllowed, getEffectiveNetworkConfig } = require('../middleware/verifyCompanyNetwork');
 
 // ─── GET /api/attendance/network-status ─────────────────────────────────────────
@@ -97,6 +97,14 @@ exports.recordPunch = async (req, res) => {
     const now = new Date();
     const today = todayStr();
 
+    if (isSundayDateStr(today)) {
+      return res.status(400).json({
+        success: false,
+        code: 'SUNDAY_LEAVE',
+        message: 'Today is Sunday (Weekly Leave). Attendance punch is disabled on Sundays.',
+      });
+    }
+
     // Get current attendance record to validate punch actions
     const attendance = await Attendance.findOne({
       employee: req.user._id,
@@ -171,8 +179,9 @@ exports.recordPunch = async (req, res) => {
         date: today,
       });
 
+      const isLate = isLateCheckIn(now);
+
       if (!newAttendance) {
-        const isLate = now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 15);
         newAttendance = new Attendance({
           employee: req.user._id,
           employeeId: req.user.employeeId,
@@ -184,6 +193,7 @@ exports.recordPunch = async (req, res) => {
       } else if (!newAttendance.checkIn) {
         newAttendance.checkIn = now;
         newAttendance.status = 'working';
+        newAttendance.isLate = isLate;
       }
 
       await newAttendance.save();

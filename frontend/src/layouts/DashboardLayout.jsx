@@ -59,8 +59,8 @@ export default function DashboardLayout({ children }) {
                 {initials}
               </div>
             )}
-            <div className="text-left hidden xs:block">
-              <p className="text-xs font-bold text-white max-w-[90px] truncate leading-tight">{user?.name || "Staff"}</p>
+            <div className="text-left min-w-0">
+              <p className="text-xs font-bold text-white max-w-[90px] sm:max-w-[140px] truncate leading-tight">{user?.name || "Staff"}</p>
               <p className="text-[10px] text-white/50 capitalize leading-none">{user?.role || "Employee"}</p>
             </div>
           </Link>

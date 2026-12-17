@@ -229,21 +229,26 @@ export default function AdminStaff() {
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* HEADER */}
-        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-6 py-5 shadow-2xl">
-          <div className="flex items-center justify-between">
+        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-3.5 sm:px-6 py-3.5 sm:py-5 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
 
             {/* LEFT */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <button
-                className="text-white md:hidden"
+                className="text-white md:hidden p-2 rounded-xl bg-white/10 active:scale-95 transition-all shrink-0"
                 onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
               >
-                <Menu size={24} />
+                <Menu size={20} />
               </button>
+              <div className="md:hidden min-w-0">
+                <h1 className="text-base font-black text-white truncate">Staff Management</h1>
+                <p className="text-[11px] text-white/50 truncate">{staffList.length} members</p>
+              </div>
             </div>
 
             {/* RIGHT */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-bold text-white">{user?.name}</p>
                 <p className="text-xs text-white/50">Administrator</p>
@@ -255,11 +260,11 @@ export default function AdminStaff() {
                     src={getAvatarUrl(user.avatarUrl)}
                     alt={user?.name || "Admin"}
                     onError={(e) => { e.currentTarget.style.display = "none"; }}
-                    className="h-10 w-10 rounded-full object-cover border border-white/20 shadow-lg"
+                    className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border border-white/20 shadow-lg"
                   />
                 ) : null}
                 {!getAvatarUrl(user?.avatarUrl) && (
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111827] shadow-lg">
+                  <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-xs sm:text-sm font-bold text-[#111827] shadow-lg">
                     {user?.name?.[0] || "A"}
                   </div>
                 )}
@@ -267,10 +272,10 @@ export default function AdminStaff() {
 
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20"
+                className="flex items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-white/10 bg-white/10 px-3 sm:px-5 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20 active:scale-95"
               >
                 <LogOut size={15} />
-                Logout
+                <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
 
@@ -279,13 +284,13 @@ export default function AdminStaff() {
         {/* END HEADER */}
 
         {/* CONTENT */}
-        <div className="mx-auto w-full max-w-7xl p-5 md:p-7">
+        <div className="mx-auto w-full max-w-7xl p-3.5 sm:p-5 md:p-7">
 
           {/* TOP */}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-3xl font-black text-gray-900">Staff Management</h2>
-              <p className="mt-2 text-sm text-gray-500">
+              <h2 className="text-2xl sm:text-3xl font-black text-gray-900">Staff Management</h2>
+              <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-gray-500">
                 Create and manage employee accounts professionally
               </p>
             </div>
@@ -295,7 +300,7 @@ export default function AdminStaff() {
                 setFormError("");
                 setFormSuccess("");
               }}
-              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-5 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-5 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl active:scale-95"
             >
               {showForm ? <X size={16} /> : <Plus size={16} />}
               {showForm ? "Cancel" : "New Employee"}
@@ -303,7 +308,7 @@ export default function AdminStaff() {
           </div>
 
           {/* STATS */}
-          <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mb-6 sm:mb-8 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
             <StatCard
               label="Total Employees"
               value={employees.length}
@@ -340,8 +345,8 @@ export default function AdminStaff() {
 
           {/* FORM */}
           {showForm && (
-            <div className="mb-7 rounded-[32px] border border-gray-200 bg-white p-6 shadow-sm">
-              <h3 className="mb-6 text-2xl font-black text-gray-900">Create Employee Account</h3>
+            <div className="mb-7 rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-4 sm:p-6 shadow-sm">
+              <h3 className="mb-5 sm:mb-6 text-xl sm:text-2xl font-black text-gray-900">Create Employee Account</h3>
               <form onSubmit={handleCreate}>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   <Field label="Full Name">
@@ -432,18 +437,18 @@ export default function AdminStaff() {
           )}
 
           {/* STAFF TABLE */}
-          <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-6 py-5">
-              <div className="flex items-center gap-3">
-                <Users size={20} className="text-slate-700" />
-                <h3 className="text-2xl font-black text-gray-900">All Staff</h3>
-                <span className="rounded-full bg-slate-100 px-4 py-2 text-xs font-bold text-gray-600">
+          <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <Users size={20} className="text-slate-700 shrink-0" />
+                <h3 className="text-lg sm:text-2xl font-black text-gray-900">All Staff</h3>
+                <span className="rounded-full bg-slate-100 px-3 py-1 sm:px-4 sm:py-2 text-xs font-bold text-gray-600">
                   {staffList.length} total
                 </span>
               </div>
               <button
                 onClick={() => setShowAllPasswords(!showAllPasswords)}
-                className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition-all ${
+                className={`flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl px-4 py-2.5 sm:py-2 text-xs font-bold transition-all ${
                   showAllPasswords
                     ? "bg-red-100 text-red-700 border border-red-200"
                     : "bg-blue-100 text-blue-700 border border-blue-200"

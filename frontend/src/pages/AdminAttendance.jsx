@@ -347,16 +347,22 @@ useEffect(() => {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* HEADER */}
-          <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-6 py-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <button className="text-white md:hidden" onClick={() => setMobileOpen(true)}><Menu size={24} /></button>
-                <div>
-                  <h1 className="text-xl font-black text-white">Attendance</h1>
-                  <p className="text-xs text-white/50">Live employee punch records</p>
+          <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-3.5 sm:px-6 py-3.5 sm:py-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <button
+                  className="text-white md:hidden p-2 rounded-xl bg-white/10 active:scale-95 transition-all shrink-0"
+                  onClick={() => setMobileOpen(true)}
+                  aria-label="Open menu"
+                >
+                  <Menu size={20} />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-xl font-black text-white truncate">Attendance</h1>
+                  <p className="text-[11px] sm:text-xs text-white/50 truncate">Live employee punch records</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 <div className="hidden items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white/70 backdrop-blur-md sm:flex">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
@@ -377,16 +383,16 @@ useEffect(() => {
                       src={getAvatarUrl(user.avatarUrl)}
                       alt={user?.name || "Admin"}
                       onError={(e) => { e.currentTarget.style.display = "none"; }}
-                      className="h-10 w-10 rounded-full object-cover border border-white/20 shadow-lg"
+                      className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border border-white/20 shadow-lg"
                     />
                   ) : null}
                   {!getAvatarUrl(user?.avatarUrl) && (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111827] shadow-lg">
+                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-xs sm:text-sm font-bold text-[#111827] shadow-lg">
                       {user?.name?.[0] || "A"}
                     </div>
                   )}
                 </Link>
-                <button onClick={() => reload(false)} className="rounded-xl border border-white/10 bg-white/10 p-3 text-white transition-all hover:bg-white/20">
+                <button onClick={() => reload(false)} className="rounded-xl border border-white/10 bg-white/10 p-2 sm:p-3 text-white transition-all hover:bg-white/20 active:scale-95">
                   <RefreshCw size={16} className={refreshing || loading ? "animate-spin" : ""} />
                 </button>
               </div>
@@ -394,26 +400,26 @@ useEffect(() => {
           </div>
 
           {/* CONTENT */}
-          <div className="mx-auto w-full max-w-7xl space-y-6 p-5 md:p-7">
+          <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6 p-3.5 sm:p-5 md:p-7">
 
             {/* ATTENDANCE TABLE */}
-            <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-              <div className="flex flex-col gap-4 border-b border-gray-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+              <div className="flex flex-col gap-3.5 sm:gap-4 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <h2 className="text-2xl font-black text-gray-900">Attendance Report</h2>
-                  <p className="mt-1 text-sm text-gray-500">Updated live — auto-refreshes every 20 seconds</p>
+                  <h2 className="text-lg sm:text-2xl font-black text-gray-900">Attendance Report</h2>
+                  <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">Updated live — auto-refreshes every 20 seconds</p>
                 </div>
-                <div className="flex flex-col gap-3 w-full lg:w-auto lg:flex-row lg:items-center">
+                <div className="flex flex-col gap-2.5 sm:gap-3 w-full lg:w-auto sm:flex-row sm:items-center">
                   <div className="relative w-full lg:w-72">
                     <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search employee..."
-                      className="w-full rounded-2xl border border-gray-200 bg-slate-100 py-3 pl-11 pr-4 text-sm text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white placeholder-gray-400" />
+                      className="w-full rounded-2xl border border-gray-200 bg-slate-100 py-2.5 sm:py-3 pl-11 pr-4 text-sm text-gray-800 outline-none transition-all focus:border-[#111827] focus:bg-white placeholder-gray-400" />
                   </div>
                   <button
                     onClick={handleExportCSV}
                     disabled={exporting || filtered.length === 0}
-                    className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-6 py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-5 sm:px-6 py-2.5 sm:py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                   >
                     <Download size={16} />
                     {exporting ? "Exporting..." : "Export CSV"}
@@ -615,23 +621,23 @@ useEffect(() => {
             </div>
 
             {/* LIVE FEED */}
-            <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
-                <div className="flex items-center gap-4">
-                  <div className="relative">
+            <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-4 sm:px-6 sm:py-5">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                  <div className="relative shrink-0">
                     <Radio size={20} className="text-indigo-700" />
                     <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 animate-pulse" />
                   </div>
-                  <div>
-                    <h2 className="text-2xl font-black text-gray-900">Live Punch Log</h2>
-                    <p className="mt-1 text-sm text-gray-500">Real-time employee punch activity</p>
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-2xl font-black text-gray-900">Live Punch Log</h2>
+                    <p className="mt-0.5 text-xs sm:text-sm text-gray-500">Real-time employee punch activity</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {newCount > 0 && (
                     <span className="rounded-full bg-indigo-600 px-3 py-1 text-xs font-bold text-white">+{newCount} new</span>
                   )}
-                  <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-700">
+                  <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-100 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-bold text-emerald-700">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Live
                   </span>
                 </div>
@@ -669,15 +675,15 @@ useEffect(() => {
             </div>
 
             {/* PUNCH LOG EXPORT */}
-            <div className="relative rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-              <div className="border-b border-gray-100 px-6 py-5 rounded-t-[32px]">
-                <h2 className="text-2xl font-black text-gray-900">Export Punch Log</h2>
-                <p className="mt-1 text-sm text-gray-500">Download all employee punch events as CSV</p>
+            <div className="relative rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+              <div className="border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 rounded-t-2xl sm:rounded-t-[32px]">
+                <h2 className="text-lg sm:text-2xl font-black text-gray-900">Export Punch Log</h2>
+                <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">Download all employee punch events as CSV</p>
               </div>
-              <div className="flex flex-col gap-4 px-6 py-6 sm:flex-row sm:items-end sm:flex-wrap">
-                <div className="flex flex-col gap-1.5 shrink-0">
+              <div className="flex flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6 sm:flex-row sm:items-end sm:flex-wrap">
+                <div className="flex flex-col gap-1.5 w-full sm:w-auto shrink-0">
                   <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Export Range</label>
-                  <div className="inline-flex h-11 items-center gap-1 rounded-2xl border border-gray-200 bg-slate-100 p-1">
+                  <div className="grid grid-cols-3 sm:inline-flex h-11 items-center gap-1 rounded-2xl border border-gray-200 bg-slate-100 p-1">
                     {[
                       { key: "range", label: "Date Range" },
                       { key: "month", label: "Month" },
@@ -687,7 +693,7 @@ useEffect(() => {
                         key={key}
                         type="button"
                         onClick={() => { setExportMode(key); setSelectedEmployee(null); setEmpSearch(""); }}
-                        className={`h-9 rounded-xl px-3.5 text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
+                        className={`h-9 rounded-xl px-2.5 sm:px-3.5 text-xs font-bold transition-all flex items-center justify-center cursor-pointer whitespace-nowrap ${
                           exportMode === key
                             ? "bg-gray-900 text-white shadow-sm font-black"
                             : "text-gray-600 hover:text-gray-900 hover:bg-white/60"
@@ -747,7 +753,7 @@ useEffect(() => {
                 )}
                 
                 {/* EMPLOYEE FILTER — autocomplete */}
-                <div className="flex flex-col gap-1.5 flex-1 min-w-[240px] relative" ref={empDropRef}>
+                <div className="flex flex-col gap-1.5 w-full sm:flex-1 sm:min-w-[220px] relative" ref={empDropRef}>
                   <label className="text-xs font-bold uppercase tracking-widest text-gray-400 flex items-center justify-between">
                     <span>Employee Filter</span>
                     {selectedEmployee && (
@@ -799,7 +805,7 @@ useEffect(() => {
 
                     {/* Suggestion list — Drop-Up (opens upwards so it is always fully visible) */}
                     {empDropOpen && (
-                      <div className="absolute left-0 bottom-full mb-2 w-full min-w-[280px] rounded-2xl border border-gray-200 bg-white shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
+                      <div className="absolute left-0 bottom-full mb-2 w-full sm:min-w-[280px] rounded-2xl border border-gray-200 bg-white shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150">
                         <div className="p-2.5 border-b border-gray-100 bg-slate-50 flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase tracking-wider">
                           <span>Select Staff Member</span>
                           <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200 text-[10px]">{filteredEmpList.length} employees</span>
@@ -856,7 +862,7 @@ useEffect(() => {
                   type="button"
                   onClick={handleExportPunchLog}
                   disabled={exportingPunch}
-                  className="h-11 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-7 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer shrink-0"
+                  className="h-11 w-full sm:w-auto flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-7 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <Download size={16} />
                   {exportingPunch

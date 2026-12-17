@@ -403,26 +403,30 @@ export default function AdminTasks() {
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* MOBILE HEADER */}
-        <div className="sticky top-0 z-30 flex items-center justify-between bg-black px-6 py-4 shadow-2xl md:hidden">
-          <button onClick={() => setMobileOpen(true)} className="text-white">
-            <Menu size={24} />
+        <div className="sticky top-0 z-30 flex items-center justify-between bg-black px-3.5 py-3 shadow-2xl md:hidden">
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="text-white p-2 rounded-xl bg-white/10 active:scale-95 transition-all"
+            aria-label="Open menu"
+          >
+            <Menu size={20} />
           </button>
-          <h1 className="text-lg font-black text-white">Task Management</h1>
-          <div className="w-6" />
+          <h1 className="text-base font-black text-white">Task Management</h1>
+          <div className="w-9" />
         </div>
 
-        <div className="p-4 md:p-6">
+        <div className="p-3.5 sm:p-5 md:p-6">
 
           {/* HEADER */}
-          <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-8 text-white shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-5 sm:p-8 text-white shadow-2xl">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 sm:gap-5">
               <div>
-                <h1 className="text-3xl font-black md:text-4xl">Task Management</h1>
-                <p className="mt-2 text-white/70">Create, assign and track all employee tasks</p>
+                <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">Task Management</h1>
+                <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/70">Create, assign and track all employee tasks</p>
               </div>
               <button
                 onClick={() => { setEditTask(null); setShowModal(true); }}
-                className="flex items-center gap-2 rounded-2xl bg-white px-6 py-3 text-sm font-bold text-gray-900 shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl"
+                className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-white px-5 sm:px-6 py-3 text-sm font-bold text-gray-900 shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl active:scale-95"
               >
                 + New Task
               </button>
@@ -441,8 +445,8 @@ export default function AdminTasks() {
           </div>
 
           {/* FILTERS */}
-          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[28px] border border-gray-200 bg-white/95 p-4 shadow-sm">
-            <div className="relative min-w-[200px] flex-1">
+          <div className="mb-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 rounded-2xl sm:rounded-[28px] border border-gray-200 bg-white/95 p-3.5 sm:p-4 shadow-sm">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
               <input
                 type="text" value={search}
@@ -463,24 +467,26 @@ export default function AdminTasks() {
               ))}
             </div>
 
-            <div className="flex gap-1.5">
-              {[["all","All"],["high","HIGH"],["medium","MED"],["low","LOW"]].map(([val, label]) => (
-                <button key={val} onClick={() => setFilterPriority(val)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all ${
-                    filterPriority === val
-                      ? "bg-[#111827] text-white shadow"
-                      : "border border-gray-200 bg-white text-gray-600 hover:bg-slate-50"
-                  }`}>{label}</button>
-              ))}
-            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:contents">
+              <div className="flex flex-wrap gap-1.5">
+                {[["all","All"],["high","HIGH"],["medium","MED"],["low","LOW"]].map(([val, label]) => (
+                  <button key={val} onClick={() => setFilterPriority(val)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all ${
+                      filterPriority === val
+                        ? "bg-[#111827] text-white shadow"
+                        : "border border-gray-200 bg-white text-gray-600 hover:bg-slate-50"
+                    }`}>{label}</button>
+                ))}
+              </div>
 
-            <span className="ml-auto text-xs font-medium text-gray-400">
-              {loading ? "Loading…" : `${filtered.length} task${filtered.length !== 1 ? "s" : ""}`}
-            </span>
+              <span className="sm:ml-auto text-xs font-medium text-gray-400">
+                {loading ? "Loading…" : `${filtered.length} task${filtered.length !== 1 ? "s" : ""}`}
+              </span>
+            </div>
           </div>
 
           {/* TASKS LIST */}
-          <div className="overflow-hidden rounded-[28px] sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+          <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
             {/* MOBILE CARDS (Visible on mobile) */}
             <div className="divide-y divide-gray-100 block md:hidden">
               {loading ? (

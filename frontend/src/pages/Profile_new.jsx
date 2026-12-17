@@ -179,11 +179,17 @@ export default function Profile() {
           <div className="rounded-[32px] border border-gray-200 bg-white/95 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover:shadow-2xl sm:p-6">
             <div className="flex flex-col items-center text-center">
               <div className="relative">
-                <img
-                  src={tempProfile.image}
-                  alt="profile"
-                  className="h-32 w-32 rounded-full border-4 border-slate-200 object-cover shadow-xl sm:h-36 sm:w-36"
-                />
+                {tempProfile.image ? (
+                  <img
+                    src={tempProfile.image}
+                    alt="profile"
+                    className="h-32 w-32 rounded-full border-4 border-slate-200 object-cover shadow-xl sm:h-36 sm:w-36"
+                  />
+                ) : (
+                  <div className="h-32 w-32 sm:h-36 sm:w-36 rounded-full border-4 border-slate-200 bg-slate-900 text-white flex items-center justify-center text-3xl font-bold shadow-xl">
+                    {tempProfile.name?.[0] || "U"}
+                  </div>
+                )}
                 {isEdit && (
                   <>
                     <label

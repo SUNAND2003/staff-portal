@@ -117,6 +117,16 @@ export const getCompletedHours = (r, nowTime = new Date()) => {
 //
 // Attendance schema stores employeeId as a denormalized String at top level.
 // employee.name / employee.department only exist when populate('employee') is used.
+export const isLateCheckIn = (checkIn) => {
+  if (!checkIn || checkIn === "—") return false;
+  const d = new Date(checkIn);
+  if (Number.isNaN(d.getTime())) return false;
+  const ist = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const hours = ist.getHours();
+  const minutes = ist.getMinutes();
+  return hours > 10 || (hours === 10 && minutes > 0);
+};
+
 export const mapAttendanceRecord = (r) => {
   const empObj = r.employee && typeof r.employee === "object" ? r.employee : {};
 
@@ -126,9 +136,10 @@ export const mapAttendanceRecord = (r) => {
   const empId      = r.employeeId      || empObj.employeeId               || "—";
   const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
-  // ✅ FIX: derive a clean display status including "Late" for late check-ins
+  // Derive late status strictly from check-in after 10:00 AM IST (fallback to r.isLate if no checkIn)
+  const late = r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
   let displayStatus = STATUS_MAP[r.status] || "Absent";
-  if (r.isLate && displayStatus === "Present") displayStatus = "Late";
+  if (late && displayStatus === "Present") displayStatus = "Late";
 
   const completed = getCompletedHours(r, new Date());
 
@@ -149,7 +160,7 @@ export const mapAttendanceRecord = (r) => {
     // ✅ rawDate: prefer r.date (YYYY-MM-DD string from schema) for TZ-safe filtering
     rawDate:    r.date || r.checkIn || r.createdAt || null,
 
-    isLate:     r.isLate,
+    isLate:     late,
     _raw:       r,
   };
 };

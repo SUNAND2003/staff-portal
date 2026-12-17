@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
+const { ensureSundayLeaveForEmployee } = require('../utils/sundayLeave');
 
 // ─── GET /api/employees ───────────────────────────────────────────────────────
 exports.getAll = async (req, res) => {
@@ -174,6 +175,8 @@ exports.attendanceSummary = async (req, res) => {
 
     const user = await User.findOne({ employeeId: req.params.id });
     if (!user) return res.status(404).json({ message: 'Employee not found.' });
+
+    await ensureSundayLeaveForEmployee(user._id, user.employeeId, startDate, endDate);
 
     const records = await Attendance.find({
       employee: user._id,

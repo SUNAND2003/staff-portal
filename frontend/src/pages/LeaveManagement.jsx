@@ -49,27 +49,27 @@ function LeaveCard({ leave }) {
   const status    = leave.status    ? leave.status.charAt(0).toUpperCase() + leave.status.slice(1) : "Pending";
 
   return (
-    <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
-      <div className="flex flex-col gap-6 lg:flex-row lg:justify-between">
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-xl font-bold text-gray-900">{employee}</h3>
-            <span className={`rounded-full px-4 py-1 text-xs font-bold ${badgeStyle(status)}`}>{status}</span>
+    <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+      <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:justify-between">
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <h3 className="text-lg sm:text-xl font-bold text-gray-900">{employee}</h3>
+            <span className={`rounded-full px-3 sm:px-4 py-1 text-xs font-bold ${badgeStyle(status)}`}>{status}</span>
           </div>
-          <div className="mt-5 flex flex-wrap gap-6">
-            <div><p className="text-xs text-gray-400">Leave Type</p><h4 className="mt-1 text-sm font-bold text-gray-700">{leaveType}</h4></div>
-            <div><p className="text-xs text-gray-400">From</p><h4 className="mt-1 text-sm font-bold text-gray-700">{from}</h4></div>
-            <div><p className="text-xs text-gray-400">To</p><h4 className="mt-1 text-sm font-bold text-gray-700">{to}</h4></div>
+          <div className="mt-4 sm:mt-5 grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:gap-6">
+            <div><p className="text-xs text-gray-400">Leave Type</p><h4 className="mt-1 text-xs sm:text-sm font-bold text-gray-700">{leaveType}</h4></div>
+            <div><p className="text-xs text-gray-400">From</p><h4 className="mt-1 text-xs sm:text-sm font-bold text-gray-700">{from}</h4></div>
+            <div><p className="text-xs text-gray-400">To</p><h4 className="mt-1 text-xs sm:text-sm font-bold text-gray-700">{to}</h4></div>
           </div>
-          <div className="mt-5 rounded-3xl border border-slate-100 bg-slate-50 p-5">
+          <div className="mt-4 sm:mt-5 rounded-2xl sm:rounded-3xl border border-slate-100 bg-slate-50 p-3.5 sm:p-5">
             <p className="text-xs text-gray-400">Reason</p>
-            <p className="mt-2 text-sm leading-7 text-gray-600">{leave.reason}</p>
+            <p className="mt-1.5 sm:mt-2 text-sm leading-6 sm:leading-7 text-gray-600">{leave.reason}</p>
           </div>
         </div>
-        <div className="flex items-center justify-center">
-          {status === "Pending"  && <div className="rounded-2xl bg-amber-100 px-5 py-3 text-sm font-bold text-amber-700">Waiting For Approval</div>}
-          {status === "Approved" && <div className="rounded-2xl bg-emerald-100 px-5 py-3 text-sm font-bold text-emerald-700">Approved By Admin</div>}
-          {status === "Rejected" && <div className="rounded-2xl bg-red-100 px-5 py-3 text-sm font-bold text-red-700">Rejected By Admin</div>}
+        <div className="flex items-center justify-start lg:justify-center">
+          {status === "Pending"  && <div className="w-full sm:w-auto text-center rounded-2xl bg-amber-100 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-amber-700">Waiting For Approval</div>}
+          {status === "Approved" && <div className="w-full sm:w-auto text-center rounded-2xl bg-emerald-100 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-emerald-700">Approved By Admin</div>}
+          {status === "Rejected" && <div className="w-full sm:w-auto text-center rounded-2xl bg-red-100 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-red-700">Rejected By Admin</div>}
         </div>
       </div>
     </div>
@@ -151,17 +151,17 @@ export default function LeaveManagement() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-1 sm:p-4 md:p-6">
 
         {/* HEADER */}
-        <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-8 text-white shadow-2xl">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-white/10 bg-white/10 backdrop-blur-md">
-              <CalendarDays size={30} />
+        <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-5 sm:p-8 text-white shadow-2xl">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="flex h-12 w-12 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl sm:rounded-3xl border border-white/10 bg-white/10 backdrop-blur-md">
+              <CalendarDays size={24} className="sm:w-[30px] sm:h-[30px]" />
             </div>
-            <div>
-              <h1 className="text-3xl font-black md:text-4xl">Leave Management</h1>
-              <p className="mt-2 text-white/80">Manage employee leave requests professionally</p>
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">Leave Management</h1>
+              <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/80">Manage employee leave requests professionally</p>
             </div>
           </div>
         </div>
@@ -174,12 +174,12 @@ export default function LeaveManagement() {
         </div>
 
         {/* FORM */}
-        <div className="mb-8 rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm backdrop-blur-md">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-700"><Plus size={22} /></div>
+        <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm backdrop-blur-md">
+          <div className="mb-4 sm:mb-6 flex items-center gap-3">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-slate-100 text-slate-700"><Plus size={20} /></div>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Create Leave Request</h2>
-              <p className="mt-1 text-sm text-gray-500">Submit employee leave requests</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Create Leave Request</h2>
+              <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">Submit employee leave requests</p>
             </div>
           </div>
 
@@ -213,7 +213,7 @@ export default function LeaveManagement() {
 
           <button
             onClick={addLeave}
-            className="mt-5 flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-6 py-4 font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl"
+            className="mt-4 sm:mt-5 flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-6 py-3.5 sm:py-4 text-sm sm:text-base font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl active:scale-95"
           >
             <Plus size={18} />
             Submit Leave Request

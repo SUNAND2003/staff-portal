@@ -208,7 +208,9 @@ export default function Dashboard() {
     handlePunch("Punch Out", "Completed");
   };
 
-  const canPunchIn    = !attendance?.checkIn && !attendance?.checkOut;
+  const isSunday = new Date().toLocaleDateString("en-US", { weekday: "short", timeZone: "Asia/Kolkata" }) === "Sun";
+  const isOnLeaveToday = !attendance?.checkIn && (isSunday || attendance?.status === "on_leave");
+  const canPunchIn    = !isOnLeaveToday && !attendance?.checkIn && !attendance?.checkOut;
   const canPunchOut   = attendance?.checkIn && !attendance?.checkOut;
   const canBreakStart = attendance?.checkIn && !attendance?.checkOut && attendance?.status !== "on_break";
   const canBreakEnd   = attendance?.status === "on_break";
@@ -239,58 +241,65 @@ export default function Dashboard() {
       <div className="w-full max-w-6xl mx-auto space-y-6">
 
         {/* HERO / WELCOME BANNER */}
-        <div className="relative overflow-hidden rounded-[28px] sm:rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-6 sm:p-8 text-white shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-4 sm:p-6 md:p-8 text-white shadow-xl">
           <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/5 blur-xl pointer-events-none" />
           <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <Link to="/profile" className="shrink-0 group" title="View or change profile picture">
                 {getAvatarUrl(user?.avatarUrl) ? (
                   <img
                     src={getAvatarUrl(user.avatarUrl)}
                     alt={user?.name || "Avatar"}
                     onError={(e) => { e.currentTarget.style.display = "none"; }}
-                    className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl object-cover border-2 border-white/25 shadow-md transition-all group-hover:scale-105 group-hover:border-emerald-400"
+                    className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl object-cover border-2 border-white/25 shadow-md transition-all group-hover:scale-105 group-hover:border-emerald-400 shrink-0"
                   />
                 ) : null}
                 {!getAvatarUrl(user?.avatarUrl) && (
-                  <div className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 text-lg sm:text-xl font-black text-white shadow-md border-2 border-white/20 transition-all group-hover:scale-105">
+                  <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 text-base sm:text-xl font-black text-white shadow-md border-2 border-white/20 transition-all group-hover:scale-105 shrink-0">
                     {user?.name ? user.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "U"}
                   </div>
                 )}
               </Link>
-              <div>
-                <div className="flex items-center gap-2 text-white/70 text-xs font-semibold tracking-wider uppercase mb-1">
-                  <Calendar size={14} className="text-emerald-400" />
-                  <span>{todayDateFormatted}</span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-white/70 text-[11px] sm:text-xs font-semibold tracking-wider uppercase mb-1">
+                  <Calendar size={13} className="text-emerald-400 shrink-0" />
+                  <span className="truncate">{todayDateFormatted}</span>
                 </div>
-                <h1 className="text-xl sm:text-3xl lg:text-4xl font-black text-white">
+                <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white truncate">
                   Welcome back, {user?.name?.split(" ")[0] || "Employee"}! 👋
                 </h1>
-                <p className="mt-1 text-xs sm:text-sm text-white/70">
-                  {user?.department ? `${user.department} • ` : ""}Track your daily work hours and punch activity
+                <p className="mt-0.5 text-xs sm:text-sm text-white/70 truncate">
+                  {user?.department ? `${user.department} • ` : ""}Track your daily work hours
                 </p>
               </div>
             </div>
 
             {/* LIVE STATUS PILL & NETWORK BADGE */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 pt-1 sm:pt-0">
               <div
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white/90 backdrop-blur-md border border-white/15 shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl sm:rounded-2xl bg-white/10 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white/90 backdrop-blur-md border border-white/15 shadow-sm"
                 title="Attendance punch is restricted to HEXA_5G office Wi-Fi"
               >
-                <Wifi size={13} className="text-emerald-400" />
+                <Wifi size={13} className="text-emerald-400 shrink-0" />
                 <span>HEXA_5G Network</span>
               </div>
 
-              {!attendance?.checkIn && !isCheckedOut && (
-                <div className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white/80 backdrop-blur-md border border-white/10">
+              {isOnLeaveToday && (
+                <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl bg-blue-500/20 text-blue-200 px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md border border-blue-400/30">
+                  <Calendar size={13} className="text-blue-300 shrink-0" />
+                  {isSunday ? "Sunday Leave" : "On Leave"}
+                </div>
+              )}
+
+              {!isOnLeaveToday && !attendance?.checkIn && !isCheckedOut && (
+                <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl bg-white/10 px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold text-white/80 backdrop-blur-md border border-white/10">
                   <span className="h-2 w-2 rounded-full bg-slate-400" />
                   Not Clocked In
                 </div>
               )}
 
               {!isCheckedOut && attendance?.checkIn && (
-                <div className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold backdrop-blur-md shadow-sm border ${
+                <div className={`inline-flex items-center gap-2 rounded-xl sm:rounded-2xl px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md shadow-sm border ${
                   attendance?.status === "on_break"
                     ? "bg-amber-500/20 text-amber-300 border-amber-400/30"
                     : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
@@ -307,10 +316,37 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {isCheckedOut && (
-                <div className="inline-flex items-center gap-2 rounded-2xl bg-indigo-500/20 text-indigo-300 px-4 py-2.5 text-xs font-bold backdrop-blur-md border border-indigo-400/30">
-                  <CheckCircle2 size={14} className="text-indigo-400" />
-                  Work Day Completed
+              {isOnLeaveToday && (
+              <div
+                style={{
+                  padding: "14px 16px",
+                  background: "#eff6ff",
+                  borderRadius: 10,
+                  border: "1px solid #bfdbfe",
+                  color: "#1e40af",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  textAlign: "center",
+                  gridColumn: "1 / -1",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                <Calendar size={16} color="#2563eb" />
+                <span>
+                  {isSunday
+                    ? "Today is Sunday — Weekly Leave. Attendance punch is disabled."
+                    : "You are on leave today."}
+                </span>
+              </div>
+            )}
+
+            {isCheckedOut && (
+                <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl bg-indigo-500/20 text-indigo-300 px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md border border-indigo-400/30">
+                  <CheckCircle2 size={14} className="text-indigo-400 shrink-0" />
+                  Shift Completed
                 </div>
               )}
             </div>
@@ -318,79 +354,79 @@ export default function Dashboard() {
         </div>
 
         {/* STATS & TIMERS GRID */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Check In */}
-          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm transition-all hover:shadow-md">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Check In</span>
-              <span className="h-7 w-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <CheckCircle2 size={15} />
+          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-sm transition-all hover:shadow-md">
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Check In</span>
+              <span className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 size={14} />
               </span>
             </div>
-            <p className="text-lg sm:text-2xl font-bold font-mono text-slate-900">
+            <p className="text-base sm:text-2xl font-black font-mono text-slate-900 tracking-tight">
               {formatTimeHM(attendance?.checkIn)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1 truncate">First punch of day</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">First punch of day</p>
           </div>
 
           {/* Check Out */}
-          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm transition-all hover:shadow-md">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Check Out</span>
-              <span className="h-7 w-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                <LogOut size={15} />
+          <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-sm transition-all hover:shadow-md">
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Check Out</span>
+              <span className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg sm:rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <LogOut size={14} />
               </span>
             </div>
-            <p className="text-lg sm:text-2xl font-bold font-mono text-slate-900">
+            <p className="text-base sm:text-2xl font-black font-mono text-slate-900 tracking-tight">
               {formatTimeHM(attendance?.checkOut)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1 truncate">End of shift</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">End of shift</p>
           </div>
 
           {/* Live Work Time */}
-          <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm transition-all hover:shadow-md ${
+          <div className={`rounded-2xl sm:rounded-3xl border p-3.5 sm:p-5 shadow-sm transition-all hover:shadow-md ${
             tickingRef.current === "work"
               ? "bg-emerald-50/50 border-emerald-300 ring-2 ring-emerald-500/20"
               : "bg-white border-slate-200/80"
           }`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Work Time</span>
-              <span className={`h-7 w-7 rounded-xl flex items-center justify-center ${
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Work Time</span>
+              <span className={`h-6 w-6 sm:h-7 sm:w-7 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
                 tickingRef.current === "work" ? "bg-emerald-100 text-emerald-700 animate-pulse" : "bg-slate-100 text-slate-500"
               }`}>
-                <Clock size={15} />
+                <Clock size={14} />
               </span>
             </div>
-            <p className={`text-lg sm:text-2xl font-bold font-mono ${
+            <p className={`text-base sm:text-2xl font-black font-mono tracking-tight ${
               tickingRef.current === "work" ? "text-emerald-700" : "text-slate-900"
             }`}>
               {formatTime(workTime)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">
               {tickingRef.current === "work" ? "Active timer running" : "Accumulated time"}
             </p>
           </div>
 
           {/* Live Break Time */}
-          <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm transition-all hover:shadow-md ${
+          <div className={`rounded-2xl sm:rounded-3xl border p-3.5 sm:p-5 shadow-sm transition-all hover:shadow-md ${
             tickingRef.current === "break"
               ? "bg-amber-50/50 border-amber-300 ring-2 ring-amber-500/20"
               : "bg-white border-slate-200/80"
           }`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Break Time</span>
-              <span className={`h-7 w-7 rounded-xl flex items-center justify-center ${
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs font-bold tracking-wider uppercase text-slate-500">Break Time</span>
+              <span className={`h-6 w-6 sm:h-7 sm:w-7 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
                 tickingRef.current === "break" ? "bg-amber-100 text-amber-700 animate-pulse" : "bg-slate-100 text-slate-500"
               }`}>
-                <Coffee size={15} />
+                <Coffee size={14} />
               </span>
             </div>
-            <p className={`text-lg sm:text-2xl font-bold font-mono ${
+            <p className={`text-base sm:text-2xl font-black font-mono tracking-tight ${
               tickingRef.current === "break" ? "text-amber-700" : "text-slate-900"
             }`}>
               {formatTime(breakTime)}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">
               {tickingRef.current === "break" ? "Break timer running" : "Total break taken"}
             </p>
           </div>
@@ -506,6 +542,33 @@ export default function Dashboard() {
               </button>
             )}
 
+            {isOnLeaveToday && (
+              <div
+                style={{
+                  padding: "14px 16px",
+                  background: "#eff6ff",
+                  borderRadius: 10,
+                  border: "1px solid #bfdbfe",
+                  color: "#1e40af",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  textAlign: "center",
+                  gridColumn: "1 / -1",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                <Calendar size={16} color="#2563eb" />
+                <span>
+                  {isSunday
+                    ? "Today is Sunday — Weekly Leave. Attendance punch is disabled."
+                    : "You are on leave today."}
+                </span>
+              </div>
+            )}
+
             {isCheckedOut && (
               <div
                 style={{
@@ -531,7 +594,7 @@ export default function Dashboard() {
           </div>
         </div>
         ) : (
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-5 text-blue-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 sm:p-5 text-blue-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div>
               <p className="font-bold text-sm">Administrator Account</p>
               <p className="text-xs text-blue-700 mt-0.5">Attendance punch controls are enabled for employees only. Admins monitor and review employee punches in the Admin Panel.</p>
@@ -543,19 +606,19 @@ export default function Dashboard() {
         )}
 
         {/* TODAY'S PUNCH TIMELINE */}
-        <div className="rounded-[28px] sm:rounded-[32px] border border-slate-200/80 bg-white p-5 sm:p-7 shadow-sm">
-          <div className="flex items-center justify-between mb-4 sm:mb-5">
+        <div className="rounded-2xl sm:rounded-[32px] border border-slate-200/80 bg-white p-4 sm:p-6 md:p-7 shadow-sm">
+          <div className="flex items-center justify-between mb-3.5 sm:mb-5">
             <div>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900">Today's Punch Log</h2>
+              <h2 className="text-base sm:text-xl font-black text-slate-900">Today's Punch Log</h2>
               <p className="text-xs sm:text-sm text-slate-500">Live timestamped record of today's activities</p>
             </div>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+            <span className="rounded-full bg-slate-100 px-2.5 sm:px-3 py-1 text-xs font-bold text-slate-600 shrink-0">
               {punches.length} {punches.length === 1 ? "entry" : "entries"}
             </span>
           </div>
 
           {punches.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center">
+            <div className="rounded-2xl border border-dashed border-slate-200 p-6 sm:p-8 text-center">
               <Clock size={32} className="mx-auto text-slate-300 mb-2" />
               <p className="text-sm font-semibold text-slate-600">No punch activity recorded yet today</p>
               <p className="text-xs text-slate-400 mt-0.5">Click "Start Work" to record your first punch</p>
@@ -568,9 +631,9 @@ export default function Dashboard() {
                 const isBreak    = p.action?.includes("Break");
 
                 return (
-                  <div key={p._id || idx} className="flex items-center justify-between py-3 sm:py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center gap-3">
-                      <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  <div key={p._id || idx} className="flex items-center justify-between py-2.5 sm:py-3.5 gap-2 first:pt-0 last:pb-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <div className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center shrink-0 ${
                         isCheckIn
                           ? "bg-emerald-100 text-emerald-700"
                           : isCheckOut
@@ -581,12 +644,12 @@ export default function Dashboard() {
                         {isCheckOut && <LogOut size={16} />}
                         {isBreak && <Coffee size={16} />}
                       </div>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">{p.action}</p>
-                        <p className="text-xs text-slate-400 capitalize">{p.status || "Recorded"}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">{p.action}</p>
+                        <p className="text-[11px] text-slate-400 capitalize truncate">{p.status || "Recorded"}</p>
                       </div>
                     </div>
-                    <span className="text-xs sm:text-sm font-mono font-bold text-slate-700 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/60">
+                    <span className="text-xs sm:text-sm font-mono font-bold text-slate-700 bg-slate-50 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-slate-200/60 shrink-0">
                       {formatTimeHM(p.timestamp)}
                     </span>
                   </div>

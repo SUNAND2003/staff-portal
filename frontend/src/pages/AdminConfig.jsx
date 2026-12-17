@@ -186,18 +186,23 @@ export default function AdminConfig() {
       {/* MAIN */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* HEADER */}
-        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-6 py-5 shadow-2xl">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-3.5 sm:px-6 py-3.5 sm:py-5 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <button
-                className="text-white md:hidden"
+                className="text-white md:hidden p-2 rounded-xl bg-white/10 active:scale-95 transition-all shrink-0"
                 onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
               >
-                <Menu size={24} />
+                <Menu size={20} />
               </button>
+              <div className="md:hidden min-w-0">
+                <h1 className="text-base font-black text-white truncate">Configuration</h1>
+                <p className="text-[11px] text-white/50 truncate">Working hours & network</p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-bold text-white">{user?.name}</p>
                 <p className="text-xs text-white/50">Administrator</p>
@@ -209,11 +214,11 @@ export default function AdminConfig() {
                     src={getAvatarUrl(user.avatarUrl)}
                     alt={user?.name || "Admin"}
                     onError={(e) => { e.currentTarget.style.display = "none"; }}
-                    className="h-10 w-10 rounded-full object-cover border border-white/20 shadow-lg"
+                    className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border border-white/20 shadow-lg"
                   />
                 ) : null}
                 {!getAvatarUrl(user?.avatarUrl) && (
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111827] shadow-lg">
+                  <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-xs sm:text-sm font-bold text-[#111827] shadow-lg">
                     {user?.name?.[0] || "A"}
                   </div>
                 )}
@@ -221,10 +226,10 @@ export default function AdminConfig() {
 
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20"
+                className="flex items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-white/10 bg-white/10 px-3 sm:px-5 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20 active:scale-95"
               >
                 <LogOut size={15} />
-                Logout
+                <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
           </div>
@@ -232,17 +237,17 @@ export default function AdminConfig() {
         {/* END HEADER */}
 
         {/* CONTENT */}
-        <div className="mx-auto w-full max-w-4xl p-5 md:p-7">
+        <div className="mx-auto w-full max-w-4xl p-3.5 sm:p-5 md:p-7">
           
           {/* HEADING */}
-          <div className="mb-8">
+          <div className="mb-6 sm:mb-8">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
-                <Clock size={24} />
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                <Clock size={22} />
               </div>
-              <div>
-                <h2 className="text-3xl font-black text-gray-900">Working Hours Configuration</h2>
-                <p className="mt-1 text-sm text-gray-500">Set company-wide punch in/out times and break policies</p>
+              <div className="min-w-0">
+                <h2 className="text-xl sm:text-3xl font-black text-gray-900">Working Hours Configuration</h2>
+                <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">Set company-wide punch in/out times and break policies</p>
               </div>
             </div>
           </div>
@@ -277,7 +282,7 @@ export default function AdminConfig() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSave} className="rounded-[32px] border border-gray-200 bg-white p-8 shadow-sm">
+            <form onSubmit={handleSave} className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-4 sm:p-8 shadow-sm">
               
               {/* PUNCH TIMES */}
               <div className="mb-8">
@@ -480,11 +485,11 @@ export default function AdminConfig() {
               </div>
 
               {/* BUTTONS */}
-              <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-8">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 border-t border-gray-100 pt-6 sm:pt-8">
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl disabled:opacity-70"
+                  className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#111827] to-[#374151] px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl disabled:opacity-70"
                 >
                   {saving ? (
                     <>

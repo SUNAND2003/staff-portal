@@ -1,7 +1,6 @@
 const Attendance = require('../models/Attendance');
-const { todayStr, toDateStr } = require('../utils/dateHelpers');
-
-const WORK_START_HOUR = 9; // 9:00 AM = on time threshold
+const { todayStr, toDateStr, isLateCheckIn, isSundayDateStr } = require('../utils/dateHelpers');
+const { ensureSundayLeaveForEmployee, ensureSundayLeaveForAllEmployees } = require('../utils/sundayLeave');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getTodayRecord = async (employeeId) => {
@@ -24,6 +23,9 @@ exports.checkIn = async (req, res) => {
       return res.status(403).json({ message: 'Attendance punch is only enabled for employees. Admins do not punch.' });
     }
     const today = todayStr();
+    if (isSundayDateStr(today)) {
+      return res.status(400).json({ message: 'Today is Sunday (Weekly Leave). Attendance punch is disabled on Sundays.' });
+    }
     let record = await getTodayRecord(req.user._id);
 
     if (record && record.checkIn) {
@@ -31,8 +33,7 @@ exports.checkIn = async (req, res) => {
     }
 
     const now = new Date();
-    const isLate = now.getHours() > WORK_START_HOUR ||
-                   (now.getHours() === WORK_START_HOUR && now.getMinutes() > 15);
+    const isLate = isLateCheckIn(now);
 
     if (record) {
       record.checkIn = now;
@@ -152,8 +153,12 @@ exports.breakEnd = async (req, res) => {
 // ─── GET /api/attendance/today ────────────────────────────────────────────────
 exports.getToday = async (req, res) => {
   try {
+    const today = todayStr();
+    if (isSundayDateStr(today) && req.user?.role !== 'admin' && req.user?.role !== 'superadmin') {
+      await ensureSundayLeaveForEmployee(req.user._id, req.user.employeeId, today, today);
+    }
     const record = await getTodayRecord(req.user._id);
-    res.json(record || { status: 'absent', date: todayStr() });
+    res.json(record || { status: isSundayDateStr(today) ? 'on_leave' : 'absent', date: today });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }
@@ -176,6 +181,10 @@ exports.getMyAttendance = async (req, res) => {
       endDate   = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
     }
 
+    if (req.user?.role !== 'admin' && req.user?.role !== 'superadmin') {
+      await ensureSundayLeaveForEmployee(req.user._id, req.user.employeeId, startDate, endDate);
+    }
+
     const records = await Attendance.find({
       employee: req.user._id,
       date: { $gte: startDate, $lte: endDate },
@@ -192,14 +201,22 @@ exports.getAllAttendance = async (req, res) => {
   try {
     const { date, from, to, department, employeeId } = req.query;
     const filter = {};
+    let rangeStart, rangeEnd;
 
     if (date) {
       filter.date = date;
+      rangeStart = rangeEnd = date;
     } else if (from && to) {
       filter.date = { $gte: from, $lte: to };
+      rangeStart = from;
+      rangeEnd = to;
     } else {
-      filter.date = todayStr();
+      const today = todayStr();
+      filter.date = today;
+      rangeStart = rangeEnd = today;
     }
+
+    await ensureSundayLeaveForAllEmployees(rangeStart, rangeEnd);
 
     const records = await Attendance.find(filter)
       .populate('employee', 'name employeeId department designation avatar role status')
@@ -236,14 +253,19 @@ exports.getReport = async (req, res) => {
     // Employee can only see their own; admin can specify
     if (req.user.role === 'employee') {
       filter.employee = req.user._id;
+      await ensureSundayLeaveForEmployee(req.user._id, req.user.employeeId, startDate, endDate);
     } else if (employeeId) {
       filter.employee = employeeId;
+      await ensureSundayLeaveForEmployee(employeeId, null, startDate, endDate);
+    } else {
+      await ensureSundayLeaveForAllEmployees(startDate, endDate);
     }
 
     const records = await Attendance.find(filter).sort({ date: 1 });
 
     const present  = records.filter((r) => r.checkIn).length;
-    const absent   = records.filter((r) => !r.checkIn).length;
+    const absent   = records.filter((r) => !r.checkIn && r.status !== 'on_leave').length;
+    const onLeave  = records.filter((r) => r.status === 'on_leave').length;
     const late     = records.filter((r) => r.isLate).length;
     const totalHrs = records.reduce((s, r) => s + r.totalHours, 0);
 
@@ -252,6 +274,7 @@ exports.getReport = async (req, res) => {
       totalDays: records.length,
       presentDays: present,
       absentDays: absent,
+      onLeaveDays: onLeave,
       lateDays: late,
       totalHours: Math.round(totalHrs * 10) / 10,
       avgHours: present > 0 ? Math.round((totalHrs / present) * 10) / 10 : 0,

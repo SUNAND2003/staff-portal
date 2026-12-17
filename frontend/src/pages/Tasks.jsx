@@ -62,13 +62,13 @@ function formatDate(dateStr) {
 
 function StatCard({ icon, label, value, bg }) {
   return (
-    <div className="flex min-w-[220px] flex-1 items-center gap-4 rounded-[30px] border border-gray-200 bg-white/95 p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
-      <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${bg}`}>
-        <span className="text-2xl">{icon}</span>
+    <div className="flex items-center gap-3 sm:gap-4 rounded-2xl sm:rounded-[30px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+      <div className={`flex h-11 w-11 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl ${bg}`}>
+        <span className="text-xl sm:text-2xl">{icon}</span>
       </div>
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500">{label}</p>
-        <h2 className="mt-1 text-3xl font-black text-gray-900">{value}</h2>
+      <div className="min-w-0">
+        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] text-gray-500 truncate">{label}</p>
+        <h2 className="mt-0.5 sm:mt-1 text-2xl sm:text-3xl font-black text-gray-900">{value}</h2>
       </div>
     </div>
   );
@@ -89,7 +89,7 @@ function TaskCard({ task, onStatusChange, onDelete, isEmployee }) {
     .split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
   return (
-    <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+    <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h3 className={`text-[17px] font-bold text-gray-900 ${isCompleted ? "line-through opacity-60" : ""}`}>
@@ -284,21 +284,21 @@ export default function TaskManagement() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-1 sm:p-4 md:p-6">
         <div className="mx-auto max-w-7xl">
 
           {/* HEADER */}
-          <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-8 text-white shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-5 sm:p-8 text-white shadow-2xl">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 sm:gap-5">
               <div>
-                <h1 className="text-3xl font-black md:text-4xl">Task Management</h1>
-                <p className="mt-2 text-white/80">
+                <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">Task Management</h1>
+                <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/80">
                   {isEmployee ? "Your assigned tasks" : "Manage employee tasks professionally"}
                 </p>
               </div>
               <button
                 onClick={() => setShowModal(true)}
-                className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 text-sm font-bold text-gray-900 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl"
+                className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-white px-5 sm:px-6 py-3 sm:py-4 text-sm font-bold text-gray-900 shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl active:scale-95"
               >
                 + {isEmployee ? "Create Task" : "Add Task"}
               </button>
@@ -306,7 +306,7 @@ export default function TaskManagement() {
           </div>
 
           {/* STATS */}
-          <div className="mb-8 flex flex-wrap gap-5">
+          <div className="mb-6 sm:mb-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             <StatCard icon="📋" label="Total Tasks"  value={total}      bg="bg-slate-100"  />
             <StatCard icon="🕒" label="Pending"      value={pending}    bg="bg-amber-100"  />
             <StatCard icon="⚡" label="In Progress"  value={inProgress} bg="bg-indigo-100" />
@@ -314,13 +314,13 @@ export default function TaskManagement() {
           </div>
 
           {/* FILTERS */}
-          <div className="mb-6 rounded-[30px] border border-gray-200 bg-white/95 p-5 shadow-sm backdrop-blur-md">
-            <div className="flex flex-wrap gap-4">
+          <div className="mb-6 rounded-2xl sm:rounded-[30px] border border-gray-200 bg-white/95 p-3.5 sm:p-5 shadow-sm backdrop-blur-md">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4">
               <input
                 type="text" value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tasks..."
-                className="min-w-[220px] flex-1 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 outline-none transition-all duration-300 focus:border-[#111827] focus:bg-white focus:shadow-lg"
+                className="w-full sm:min-w-[220px] sm:flex-1 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-2.5 sm:py-3 text-sm text-gray-700 outline-none transition-all duration-300 focus:border-[#111827] focus:bg-white focus:shadow-lg"
               />
               {/* Status filters use DB values */}
               <div className="flex flex-wrap gap-2">
@@ -377,10 +377,10 @@ export default function TaskManagement() {
 
       {/* MODAL */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[32px] border border-gray-200 bg-white/95 shadow-2xl backdrop-blur-md">
-            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
-              <h2 className="text-2xl font-black text-gray-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-3 sm:p-4">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
+              <h2 className="text-xl sm:text-2xl font-black text-gray-900">
                 {isEmployee ? "Create Task" : "+ Add Task"}
               </h2>
               <button
@@ -395,7 +395,7 @@ export default function TaskManagement() {
               </div>
             )}
 
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <label className="mb-2 block text-sm font-semibold text-gray-600">Task Title *</label>

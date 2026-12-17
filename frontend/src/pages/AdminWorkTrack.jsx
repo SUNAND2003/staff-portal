@@ -222,18 +222,22 @@ export default function AdminWorkTrack() {
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* HEADER */}
-        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-6 py-5 shadow-2xl">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button className="text-white md:hidden" onClick={() => setMobileOpen(true)}>
-                <Menu size={24} />
+        <div className="relative overflow-hidden bg-black border-b border-zinc-800 px-3.5 sm:px-6 py-3.5 sm:py-5 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <button
+                className="text-white md:hidden p-2 rounded-xl bg-white/10 active:scale-95 transition-all shrink-0"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+              >
+                <Menu size={20} />
               </button>
-              <div>
-                <h1 className="text-xl font-black text-white">Work Track</h1>
-                <p className="text-xs text-white/50">Employee task tracking admin panel</p>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-xl font-black text-white truncate">Work Track</h1>
+                <p className="text-[11px] sm:text-xs text-white/50 truncate">Employee task tracking admin panel</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-bold text-white">{user?.name}</p>
                 <p className="text-xs text-white/50">Administrator</p>
@@ -244,11 +248,11 @@ export default function AdminWorkTrack() {
                     src={getAvatarUrl(user.avatarUrl)}
                     alt={user?.name || "Admin"}
                     onError={(e) => { e.currentTarget.style.display = "none"; }}
-                    className="h-10 w-10 rounded-full object-cover border border-white/20 shadow-lg"
+                    className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border border-white/20 shadow-lg"
                   />
                 ) : null}
                 {!getAvatarUrl(user?.avatarUrl) && (
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111827] shadow-lg">
+                  <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-xs sm:text-sm font-bold text-[#111827] shadow-lg">
                     {user?.name?.[0] || "A"}
                   </div>
                 )}
@@ -256,7 +260,7 @@ export default function AdminWorkTrack() {
               {/* FIX: was onClick={reload} — function is named loadTasks */}
               <button
                 onClick={loadTasks}
-                className="rounded-xl border border-white/10 bg-white/10 p-3 text-white transition-all duration-300 hover:bg-white/20"
+                className="rounded-xl border border-white/10 bg-white/10 p-2 sm:p-3 text-white transition-all duration-300 hover:bg-white/20 active:scale-95"
               >
                 <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
               </button>
@@ -265,7 +269,7 @@ export default function AdminWorkTrack() {
         </div>
 
         {/* CONTENT */}
-        <div className="mx-auto w-full max-w-6xl p-5 md:p-7">
+        <div className="mx-auto w-full max-w-6xl p-3.5 sm:p-5 md:p-7">
 
           {/* STATS */}
           <div className="mb-6 sm:mb-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
@@ -296,7 +300,7 @@ export default function AdminWorkTrack() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tasks, descriptions, employees..."
-                className="w-full sm:flex-1 min-w-[200px] rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 outline-none transition-all duration-300 focus:border-[#111827] focus:bg-white focus:shadow-lg"
+                className="w-full sm:flex-1 sm:min-w-[200px] rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 outline-none transition-all duration-300 focus:border-[#111827] focus:bg-white focus:shadow-lg"
               />
 
               {/* EMPLOYEE FILTER DROPDOWN */}
@@ -336,13 +340,13 @@ export default function AdminWorkTrack() {
 
           {/* TASK LIST */}
           {filtered.length === 0 ? (
-            <div className="rounded-[32px] border border-dashed border-gray-300 bg-white p-16 text-center shadow-sm">
-              <Briefcase size={50} className="mx-auto text-gray-300" />
-              <h3 className="mt-5 text-2xl font-bold text-gray-700">No Tasks Found</h3>
-              <p className="mt-2 text-gray-400">Employees will appear here when tasks are created.</p>
+            <div className="rounded-2xl sm:rounded-[32px] border border-dashed border-gray-300 bg-white p-8 sm:p-16 text-center shadow-sm">
+              <Briefcase size={44} className="mx-auto text-gray-300 sm:w-[50px] sm:h-[50px]" />
+              <h3 className="mt-4 sm:mt-5 text-xl sm:text-2xl font-bold text-gray-700">No Tasks Found</h3>
+              <p className="mt-2 text-xs sm:text-sm text-gray-400">Employees will appear here when tasks are created.</p>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-4 sm:space-y-5">
               {filtered.map((task) => {
                 const status = getStatus(task);
                 const meta   = STATUS_META[status];
@@ -352,12 +356,12 @@ export default function AdminWorkTrack() {
                 const emp = getEmployeeInfo(task);
 
                 return (
-                  <div key={task._id} className="rounded-[32px] border border-gray-200 bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-2xl">
-                    <div className="flex flex-wrap justify-between gap-5">
+                  <div key={task._id} className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-4 sm:p-6 shadow-sm transition-all duration-300 hover:shadow-2xl">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between gap-4 sm:gap-5">
 
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         {/* PROMINENT EMPLOYEE BADGE (WHICH EMPLOYEE) */}
-                        <div className="mb-3.5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-slate-50 to-white px-3.5 py-2 w-fit shadow-xs">
+                        <div className="mb-3.5 flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-slate-50 to-white px-3 py-2 w-full sm:w-fit shadow-xs">
                           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#111827] text-[11px] font-black text-white shadow-sm ring-2 ring-indigo-200">
                             {emp.name?.[0]?.toUpperCase() || "E"}
                           </div>
@@ -405,13 +409,13 @@ export default function AdminWorkTrack() {
                         </div>
                       </div>
 
-                      <div className="flex flex-col items-end gap-4">
-                        <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2 text-[#111827]">
+                      <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-3 sm:gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                        <div className="rounded-2xl bg-slate-50 px-4 py-2.5 sm:px-5 sm:py-4 text-left sm:text-right">
+                          <div className="flex items-center sm:justify-end gap-2 text-[#111827]">
                             <Timer size={15} className={status === "Running" ? "text-emerald-500 animate-pulse" : status === "Paused" ? "text-amber-500" : "text-gray-400"} />
                             <p className="text-sm font-bold">{formatTime(durationSecs)}</p>
                           </div>
-                          <p className="mt-1 text-xs font-semibold capitalize text-gray-400">
+                          <p className="mt-0.5 sm:mt-1 text-xs font-semibold capitalize text-gray-400">
                             {status === "Paused" ? "paused (stopped)" : status === "Running" ? "running" : "duration"}
                           </p>
                         </div>

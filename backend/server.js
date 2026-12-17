@@ -347,6 +347,18 @@ const connectWithRetry = (attempt = 1) => {
     .connect(MONGO_URI, mongooseOptions)
     .then((conn) => {
       console.log(`✅ MongoDB connected successfully to host: ${conn.connection.host}`);
+      // Sync Sunday Weekly Leave records for the current month up to today
+      try {
+        const { todayStr } = require('./utils/dateHelpers');
+        const { ensureSundayLeaveForAllEmployees } = require('./utils/sundayLeave');
+        const today = todayStr();
+        const monthStart = `${today.slice(0, 7)}-01`;
+        ensureSundayLeaveForAllEmployees(monthStart, today).catch((syncErr) =>
+          console.warn('Sunday leave sync warning:', syncErr.message)
+        );
+      } catch (syncErr) {
+        console.warn('Sunday leave init warning:', syncErr.message);
+      }
       // Vercel provides the listener itself; everywhere else we already started
       // listening above (and startServer() is a no-op if we did).
       if (!ON_VERCEL) startServer();

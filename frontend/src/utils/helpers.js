@@ -53,7 +53,15 @@ export const getAvatarColor = (name, colors) => {
 export const getAvatarUrl = (avatarUrl) => {
   if (!avatarUrl || typeof avatarUrl !== 'string') return null;
   const trimmed = avatarUrl.trim();
-  if (!trimmed || /^\d+$/.test(trimmed)) return null;
+  if (
+    !trimmed ||
+    trimmed === 'null' ||
+    trimmed === 'undefined' ||
+    trimmed === '""' ||
+    /^\d+$/.test(trimmed)
+  ) {
+    return null;
+  }
   if (
     trimmed.startsWith('data:') ||
     trimmed.startsWith('blob:') ||

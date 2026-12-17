@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, punchAPI } from "../services/api";
+import { isLateCheckIn } from "../utils/adminData";
 import { Search, Download, Calendar, Clock } from "lucide-react";
 
 const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "--";
@@ -60,16 +61,18 @@ useEffect(() => {
       const records = data?.records || data?.attendance || (Array.isArray(data) ? data : []);
       
       const mapped = records.map(r => {
+        const late = r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
         let displayStatus = "Absent";
         if (r.status === "on_break") {
           displayStatus = "On Break";
         } else if (r.status === "working" || r.status === "checked_out") {
-          displayStatus = r.isLate ? "Late" : "Present";
+          displayStatus = late ? "Late" : "Present";
         } else if (r.status === "on_leave") {
           displayStatus = "On Leave";
         }
         return {
           ...r,
+          isLate: late,
           status: displayStatus
         };
       });
@@ -235,22 +238,22 @@ const loadPunchHistory = async () => {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-6">
+      <div className="w-full max-w-6xl mx-auto space-y-6">
 
         {/* HEADER */}
-        <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-8 text-white shadow-2xl">
-          <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+        <div className="rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-5 sm:p-7 md:p-8 text-white shadow-2xl">
+          <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div>
-              <h1 className="text-3xl font-black md:text-4xl">My Attendance</h1>
-              <p className="mt-2 text-white/80">View your monthly punch in/out records</p>
+              <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">My Attendance</h1>
+              <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/80">View your monthly punch in/out records</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 sm:gap-3">
+              <div className="relative w-full sm:w-auto">
                 <input
                   type="month"
                   value={filterMonth}
                   onChange={(e) => setFilterMonth(e.target.value)}
-                  className="appearance-none rounded-2xl border border-white/10 bg-white/10 py-3 pl-4 pr-10 text-sm font-semibold text-white backdrop-blur-md outline-none [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                  className="w-full sm:w-auto appearance-none rounded-xl sm:rounded-2xl border border-white/10 bg-white/10 py-2.5 sm:py-3 pl-4 pr-10 text-xs sm:text-sm font-semibold text-white backdrop-blur-md outline-none [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                 />
                 <Calendar size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-white/70" />
               </div>
@@ -258,35 +261,35 @@ const loadPunchHistory = async () => {
               <button
                 onClick={handleExportCSV}
                 disabled={exporting || filtered.length === 0}
-                className="flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-gray-900 shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl bg-white px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-gray-900 shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
-                <Download size={15} />
-                {exporting ? "Exporting..." : "Attendance CSV"}
+                <Download size={14} />
+                <span>{exporting ? "Exporting..." : "Attendance CSV"}</span>
               </button>
               {/* Download Full Punch History */}
               <button
                 onClick={handleExportPunchHistory}
                 disabled={exportingPunch || attendance.length === 0}
-                className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl border border-white/20 bg-white/10 px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
-                <Clock size={15} />
-                {exportingPunch ? "Exporting..." : "Punch History CSV"}
+                <Clock size={14} />
+                <span>{exportingPunch ? "Exporting..." : "Punch History CSV"}</span>
               </button>
               {/* Download All-Time Punch History */}
               <button
                 onClick={handleExportAllPunches}
                 disabled={exportingAllPunch}
-                className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl border border-white/20 bg-white/10 px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
-                <Download size={15} />
-                {exportingAllPunch ? "Exporting..." : "All-Time Punch CSV"}
+                <Download size={14} />
+                <span>{exportingAllPunch ? "Exporting..." : "All-Time CSV"}</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* STATS */}
-        <section className="mb-6 sm:mb-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
           <StatCard label="Total Days"  value={stats.total}   />
           <StatCard label="Present"     value={stats.present} />
           <StatCard label="Absent"      value={stats.absent}  />
@@ -295,10 +298,10 @@ const loadPunchHistory = async () => {
         </section>
 
         {/* TABS */}
-        <div className="mb-6 flex gap-1 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-sm w-full sm:w-fit">
+        <div className="flex gap-1 rounded-xl sm:rounded-2xl border border-gray-200 bg-white p-1.5 shadow-sm w-full sm:w-fit">
           <button
             onClick={() => setActiveTab("summary")}
-            className={`flex-1 sm:flex-initial rounded-xl px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-initial rounded-lg sm:rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold transition-all ${
               activeTab === "summary"
                 ? "bg-gray-900 text-white shadow"
                 : "text-gray-500 hover:text-gray-900"
@@ -308,7 +311,7 @@ const loadPunchHistory = async () => {
           </button>
           <button
             onClick={() => setActiveTab("punch")}
-            className={`flex-1 sm:flex-initial rounded-xl px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-initial rounded-lg sm:rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold transition-all ${
               activeTab === "punch"
                 ? "bg-gray-900 text-white shadow"
                 : "text-gray-500 hover:text-gray-900"
@@ -321,7 +324,7 @@ const loadPunchHistory = async () => {
         {activeTab === "summary" && (
           <>
             {/* SEARCH */}
-            <div className="mb-6 rounded-[32px] border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-3.5 sm:p-5 shadow-sm">
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <input
@@ -329,17 +332,60 @@ const loadPunchHistory = async () => {
                   placeholder="Search by date or status..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 pl-12 pr-4 py-3 text-sm text-gray-800 outline-none transition-all duration-300 focus:border-blue-500 focus:bg-white focus:shadow-lg"
+                  className="w-full rounded-xl sm:rounded-2xl border border-gray-200 bg-gray-50 pl-11 pr-4 py-2.5 sm:py-3 text-xs sm:text-sm text-gray-800 outline-none transition-all duration-300 focus:border-blue-500 focus:bg-white focus:shadow-md"
                 />
               </div>
             </div>
 
             {/* SUMMARY TABLE */}
-            <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-6 py-5">
-                <h3 className="text-xl font-black text-gray-900">Attendance Records</h3>
+            <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
+              <div className="border-b border-gray-100 px-4 py-3.5 sm:px-6 sm:py-5">
+                <h3 className="text-lg sm:text-xl font-black text-gray-900">Attendance Records</h3>
               </div>
-              <div className="overflow-x-auto">
+
+              {/* MOBILE CARDS VIEW */}
+              <div className="divide-y divide-gray-100 block md:hidden">
+                {loading ? (
+                  <div className="py-12 text-center text-sm text-gray-400">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
+                      Loading attendance...
+                    </div>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-gray-400">
+                    No attendance records found for this month
+                  </div>
+                ) : (
+                  filtered.map((record) => (
+                    <div key={record._id || record.date} className="p-3.5 sm:p-4 space-y-2 bg-white">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-gray-900">{fmtDate(record.date)}</span>
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold border ${STATUS_STYLE[record.status]}`}>
+                          {record.status}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-xs">
+                        <div>
+                          <span className="text-[10px] text-gray-400 font-bold block uppercase">In</span>
+                          <span className="font-mono text-xs font-semibold text-gray-800">{fmtTime(record.checkIn)}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-gray-400 font-bold block uppercase">Out</span>
+                          <span className="font-mono text-xs font-semibold text-gray-800">{fmtTime(record.checkOut)}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-gray-400 font-bold block uppercase">Hours</span>
+                          <span className="font-bold text-indigo-600">{record.totalHours ? `${record.totalHours}h` : "--"}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* DESKTOP TABLE VIEW */}
+              <div className="overflow-x-auto hidden md:block">
                 <table className="min-w-[600px] w-full">
                   <thead>
                     <tr className="border-b border-gray-100 bg-slate-50">
@@ -379,22 +425,57 @@ const loadPunchHistory = async () => {
         )}
 
         {activeTab === "punch" && (
-          <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+          <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-6 sm:py-5">
               <div>
-                <h3 className="text-xl font-black text-gray-900">Full Punch Log</h3>
-                <p className="mt-1 text-sm text-gray-400">Every punch in, punch out &amp; break event</p>
+                <h3 className="text-lg sm:text-xl font-black text-gray-900">Full Punch Log</h3>
+                <p className="mt-0.5 text-xs sm:text-sm text-gray-400">Every punch in, punch out &amp; break event</p>
               </div>
               <button
                 onClick={handleExportPunchHistory}
                 disabled={exportingPunch || attendance.length === 0}
-                className="flex items-center gap-2 rounded-2xl bg-gray-900 px-5 py-2.5 text-sm font-bold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 rounded-xl sm:rounded-2xl bg-gray-900 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 <Download size={14} />
-                {exportingPunch ? "Exporting..." : "Download CSV"}
+                <span>{exportingPunch ? "Exporting..." : "Download CSV"}</span>
               </button>
             </div>
-            <div className="overflow-x-auto">
+
+            {/* MOBILE CARDS VIEW */}
+            <div className="divide-y divide-gray-100 block md:hidden">
+              {punchLoading ? (
+                <div className="py-12 text-center text-sm text-gray-400">
+                  <div className="flex items-center justify-center gap-2">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
+                    Loading punch log...
+                  </div>
+                </div>
+              ) : punchHistory.length === 0 ? (
+                <div className="py-12 text-center text-sm text-gray-400">
+                  No punch records found for this month
+                </div>
+              ) : (
+                punchHistory.map((p, i) => (
+                  <div key={p._id || i} className="p-3 sm:p-4 flex items-center justify-between gap-3 bg-white">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${ACTION_STYLE[p.action] || "bg-gray-100 text-gray-600"}`}>
+                          {p.action}
+                        </span>
+                        <span className="text-xs text-gray-400">{p.status || "--"}</span>
+                      </div>
+                      <p className="text-xs text-gray-500 font-medium mt-1">{fmtDate(p.timestamp || p.date)}</p>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60 shrink-0">
+                      {fmtTime(p.timestamp)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* DESKTOP TABLE VIEW */}
+            <div className="overflow-x-auto hidden md:block">
               <table className="min-w-[500px] w-full">
                 <thead>
                   <tr className="border-b border-gray-100 bg-slate-50">
@@ -438,9 +519,9 @@ const loadPunchHistory = async () => {
 
 function StatCard({ label, value }) {
   return (
-    <div className="rounded-[30px] border border-gray-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
-      <p className="text-sm text-gray-500">{label}</p>
-      <h3 className="mt-3 text-4xl font-black text-gray-900">{value}</h3>
+    <div className="rounded-2xl sm:rounded-[30px] border border-gray-200 bg-white p-3.5 sm:p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+      <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">{label}</p>
+      <h3 className="mt-1 sm:mt-3 text-2xl sm:text-4xl font-black text-gray-900">{value}</h3>
     </div>
   );
 }

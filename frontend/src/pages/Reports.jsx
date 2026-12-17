@@ -325,17 +325,17 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
       </div>
 
       {/* Stat cards */}
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         {statCards.map(({ label, value, sub, icon, bg, accent }) => (
           <StatCard key={label} label={label} value={value} sub={sub} icon={icon} bg={bg} accent={accent} />
         ))}
       </section>
 
       {/* Charts row */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2">
 
         {/* Weekly hours chart */}
-        <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm">
+        <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-black text-gray-900">Weekly Hours</h3>
@@ -354,7 +354,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         </div>
 
         {/* Monthly daily hours */}
-        <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm">
+        <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-black text-gray-900">Daily Hours</h3>
@@ -377,7 +377,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
 
         {/* Attendance breakdown */}
-        <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm">
+        <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm">
           <div className="mb-5 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
               <Calendar size={18} />
@@ -417,7 +417,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         </div>
 
         {/* Task breakdown */}
-        <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm">
+        <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm">
           <div className="mb-5 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
               <CheckSquare size={18} />
@@ -470,27 +470,27 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
 
       {/* Monthly data table */}
       {report.monthlyData && report.monthlyData.length > 0 && (
-        <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-          <div className="border-b border-gray-100 px-6 py-5">
-            <h3 className="text-xl font-black text-gray-900">Daily Attendance Log</h3>
-            <p className="mt-1 text-sm text-gray-400">{report.monthlyData.length} days in selected period</p>
+        <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+          <div className="border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
+            <h3 className="text-lg sm:text-xl font-black text-gray-900">Daily Attendance Log</h3>
+            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-400">{report.monthlyData.length} days in selected period</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-[400px] w-full text-sm">
+            <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-slate-50">
                   {["Day", "Hours Worked", "Status"].map((h) => (
-                    <th key={h} className="px-5 py-4 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400">{h}</th>
+                    <th key={h} className="px-3.5 sm:px-5 py-3 sm:py-4 text-left text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {report.monthlyData.map((d, i) => (
                   <tr key={i} className="transition-all hover:bg-slate-50">
-                    <td className="px-5 py-3 font-semibold text-gray-900">Day {d.date}</td>
-                    <td className="px-5 py-3">
+                    <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
+                    <td className="px-3.5 sm:px-5 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-24 rounded-full bg-gray-100">
+                        <div className="h-1.5 w-16 sm:w-24 rounded-full bg-gray-100">
                           <div
                             className="h-1.5 rounded-full bg-indigo-500"
                             style={{ width: `${Math.min(100, (d.hours / 10) * 100)}%` }}
@@ -499,12 +499,13 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                         <span className="text-xs font-bold text-gray-700">{d.hours}h</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3">
-                      <span className={`inline-flex rounded-full px-3 py-1 text-[10px] font-bold capitalize ${
+                    <td className="px-3.5 sm:px-5 py-3">
+                      <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize ${
                         d.status === "present"   ? "bg-emerald-100 text-emerald-700" :
                         d.status === "late"      ? "bg-amber-100 text-amber-700"     :
+                        d.status === "on_leave"  ? "bg-blue-100 text-blue-700"       :
                         "bg-slate-100 text-slate-500"
-                      }`}>{d.status}</span>
+                      }`}>{d.status === "on_leave" ? "On Leave" : d.status}</span>
                     </td>
                   </tr>
                 ))}
@@ -610,7 +611,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
   return (
     <div className="space-y-8">
       {/* STATS */}
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         {statCards.map(({ label, value, sub, icon, bg }) => (
           <StatCard key={label} label={label} value={value} sub={sub} icon={icon} bg={bg} />
         ))}
@@ -619,8 +620,8 @@ function AdminReportView({ filterType, startDate, endDate }) {
       {/* PRESENT + LIVE FEED */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_1fr]">
         {/* Present Employees */}
-        <div className="flex flex-col overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+        <div className="flex flex-col overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
             <div>
               <div className="flex items-center gap-2">
                 <UserCheck size={20} className="text-emerald-500" />
@@ -675,30 +676,30 @@ function AdminReportView({ filterType, startDate, endDate }) {
         </div>
 
         {/* Live Feed */}
-        <div className="flex flex-col overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <Radio size={22} className="text-indigo-500" />
+        <div className="flex flex-col overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+              <div className="relative shrink-0">
+                <Radio size={20} className="text-indigo-500 sm:w-[22px] sm:h-[22px]" />
                 <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 animate-pulse" />
               </div>
-              <div>
-                <h2 className="text-xl font-black text-gray-900">Live Activity Feed</h2>
-                <p className="mt-1 text-sm text-gray-400">Today's attendance · refreshes every 10s</p>
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-black text-gray-900">Live Activity Feed</h2>
+                <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-400">Today's attendance · refreshes every 10s</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               {lastSeen > 0 && (
                 <button onClick={() => setLastSeen(0)} className="rounded-full bg-indigo-600 px-3 py-1 text-xs font-bold text-white hover:bg-indigo-700">+{lastSeen} new</button>
               )}
-              <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-700">
+              <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-100 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-bold text-emerald-700">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Live
               </span>
             </div>
           </div>
           <div className="flex-1 divide-y divide-gray-100 overflow-y-auto" style={{ maxHeight: 440 }}>
             {liveData.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center">
+              <div className="flex flex-col items-center justify-center py-16 sm:py-20 text-center">
                 <Radio size={42} className="mb-4 text-gray-300" />
                 <p className="font-semibold text-gray-500">No attendance yet today</p>
                 <p className="mt-1 text-xs text-gray-400">Employees appear here when they punch in</p>
@@ -710,7 +711,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
                 const empId   = item.employeeId                                || "—";
                 const badge   = STATUS_BADGE[item.status] || STATUS_BADGE.absent;
                 return (
-                  <div key={item._id || i} className="flex items-center gap-3 px-6 py-4 transition-all hover:bg-slate-50">
+                  <div key={item._id || i} className="flex items-center gap-3 px-4 py-3.5 sm:px-6 sm:py-4 transition-all hover:bg-slate-50">
                     <div className="relative shrink-0">
                       <Avatar name={empName} />
                       <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${item.status === "on_break" ? "bg-amber-400" : item.checkOut ? "bg-slate-400" : "bg-emerald-500"}`} />
@@ -733,24 +734,56 @@ function AdminReportView({ filterType, startDate, endDate }) {
       </div>
 
       {/* ATTENDANCE TABLE */}
-      <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-gray-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+        <div className="flex flex-col gap-3.5 sm:gap-4 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-2xl font-black text-gray-900">Attendance Report</h2>
-            <p className="mt-1 text-sm text-gray-500">{loading ? "Loading…" : `${filtered.length} record${filtered.length !== 1 ? "s" : ""} found`}</p>
+            <h2 className="text-lg sm:text-2xl font-black text-gray-900">Attendance Report</h2>
+            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">{loading ? "Loading…" : `${filtered.length} record${filtered.length !== 1 ? "s" : ""} found`}</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 w-full lg:w-auto">
             <div className="relative w-full lg:w-80">
               <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, ID, department…"
-                className="w-full rounded-2xl border border-gray-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-gray-700 outline-none transition-all focus:border-[#111827] focus:bg-white focus:shadow-lg" />
+                className="w-full rounded-2xl border border-gray-200 bg-slate-50 py-2.5 sm:py-3 pl-11 pr-4 text-sm text-gray-700 outline-none transition-all focus:border-[#111827] focus:bg-white focus:shadow-lg" />
             </div>
-            <button onClick={handleExport} className="flex items-center gap-2 rounded-2xl bg-gray-900 px-5 py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl whitespace-nowrap">
+            <button onClick={handleExport} className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gray-900 px-5 py-2.5 sm:py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-2xl whitespace-nowrap">
               <Download size={14} /> Export CSV
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {/* MOBILE CARDS */}
+        <div className="divide-y divide-gray-100 block md:hidden">
+          {loading ? (
+            <div className="py-12 text-center text-sm text-gray-400">Loading…</div>
+          ) : filtered.length === 0 ? (
+            <div className="py-12 text-center text-sm text-gray-400">No records for this period.</div>
+          ) : (
+            filtered.map((r, i) => (
+              <div key={`${r.id}-m-${i}`} className="p-4 space-y-2.5 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar name={r.name} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-gray-900 truncate">{r.name}</p>
+                      <p className="text-[11px] text-gray-500 truncate">{r.department} · {r.date || "—"}</p>
+                    </div>
+                  </div>
+                  <span className="rounded-xl bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-700 shrink-0">{r.id}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-xs">
+                  <div><span className="text-[10px] text-gray-400 font-bold block uppercase">In</span><span className="font-mono font-semibold text-gray-800">{r.checkIn}</span></div>
+                  <div><span className="text-[10px] text-gray-400 font-bold block uppercase">Out</span><span className="font-mono font-semibold text-gray-800">{r.checkOut}</span></div>
+                  <div><span className="text-[10px] text-gray-400 font-bold block uppercase">Hours</span><span className="font-bold text-indigo-600">{r.hours}</span></div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-gray-400">Status</span>
+                  <span className={`rounded-xl px-2.5 py-0.5 text-xs font-bold ${TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500"}`}>{r.status}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        <div className="overflow-x-auto hidden md:block">
           <table className="min-w-[900px] w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-slate-50">
@@ -797,27 +830,27 @@ export default function Reports() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-1 sm:p-4 md:p-6">
 
         {/* HEADER */}
-        <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-8 text-white shadow-2xl">
-          <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+        <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] via-[#1f2937] to-[#374151] p-5 sm:p-8 text-white shadow-2xl">
+          <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div>
-              <h1 className="text-3xl font-black md:text-4xl">
+              <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">
                 {isAdmin ? "Reports & Analytics" : "My Reports"}
               </h1>
-              <p className="mt-2 text-white/80">
+              <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/80">
                 {isAdmin
                   ? "Live attendance, present employees and productivity overview"
                   : `Attendance, tasks and performance — ${user?.name || ""}`}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
               <div className="relative">
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
-                  className="appearance-none rounded-2xl border border-white/10 bg-white/10 py-3 pl-4 pr-10 text-sm font-semibold text-white backdrop-blur-md outline-none [&>option]:bg-gray-900 [&>option]:text-white"
+                  className="w-full sm:w-auto appearance-none rounded-2xl border border-white/10 bg-white/10 py-2.5 sm:py-3 pl-4 pr-10 text-sm font-semibold text-white backdrop-blur-md outline-none [&>option]:bg-gray-900 [&>option]:text-white"
                 >
                   {isAdmin && <option value="today">Today</option>}
                   <option value="week">This Week</option>
@@ -827,11 +860,11 @@ export default function Reports() {
                 <ChevronDown size={14} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-white/70" />
               </div>
               {filterType === "custom" && (
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                    className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white backdrop-blur-md outline-none" />
+                    className="w-full sm:w-auto rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 sm:py-3 text-sm text-white backdrop-blur-md outline-none" />
                   <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                    className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white backdrop-blur-md outline-none" />
+                    className="w-full sm:w-auto rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 sm:py-3 text-sm text-white backdrop-blur-md outline-none" />
                 </div>
               )}
             </div>

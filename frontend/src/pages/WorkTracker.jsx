@@ -76,8 +76,8 @@ function TaskCard({ task, onStart, onPause, onResume, onComplete }) {
   const progress = isCompleted ? 100 : isRunning ? 65 : isPaused ? 35 : 0;
 
   return (
-    <div className="rounded-[32px] border border-gray-200 bg-white/95 p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
-      <div className="flex flex-wrap justify-between gap-5">
+    <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 p-4 sm:p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between gap-4 sm:gap-5">
 
         <div className="flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -325,19 +325,19 @@ export default function WorkTracker() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-1 sm:p-4 md:p-6">
         <div className="mx-auto max-w-7xl">
 
           {/* HEADER */}
-          <div className="mb-8 rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-8 text-white shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-5">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-white/10 bg-white/10 backdrop-blur-md">
-                  <Briefcase size={30} />
+          <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-[34px] bg-gradient-to-r from-[#111827] to-[#374151] p-5 sm:p-8 text-white shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-5">
+              <div className="flex items-center gap-3.5 sm:gap-4">
+                <div className="flex h-12 w-12 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl sm:rounded-3xl border border-white/10 bg-white/10 backdrop-blur-md">
+                  <Briefcase size={24} className="sm:w-[30px] sm:h-[30px]" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-black md:text-4xl">Work Tracker</h1>
-                  <p className="mt-2 text-white/80">Manage and track employee work efficiently</p>
+                  <h1 className="text-2xl sm:text-3xl font-black md:text-4xl">Work Tracker</h1>
+                  <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/80">Manage and track employee work efficiently</p>
                 </div>
               </div>
             </div>

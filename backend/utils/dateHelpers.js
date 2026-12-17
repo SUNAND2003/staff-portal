@@ -64,4 +64,57 @@ const getWeekRange = (date = new Date()) => {
   };
 };
 
-module.exports = { todayStr, toDateStr, countWorkingDays, getDatesInMonth, getWeekRange };
+/**
+ * Returns true if a "YYYY-MM-DD" date string falls on a Sunday.
+ */
+const isSundayDateStr = (dateStr) => {
+  if (!dateStr || typeof dateStr !== 'string') return false;
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.getUTCDay() === 0;
+};
+
+/**
+ * Returns all Sunday "YYYY-MM-DD" strings between startDate and endDate (inclusive),
+ * capped at maxDate (defaults to todayStr() in IST so future Sundays are not pre-created).
+ */
+const getSundaysInRange = (startDateStr, endDateStr, maxDateStr = todayStr()) => {
+  if (!startDateStr || !endDateStr) return [];
+  const effectiveEnd = endDateStr > maxDateStr ? maxDateStr : endDateStr;
+  if (effectiveEnd < startDateStr) return [];
+
+  const sundays = [];
+  const cur = new Date(`${startDateStr}T12:00:00Z`);
+  const end = new Date(`${effectiveEnd}T12:00:00Z`);
+  if (Number.isNaN(cur.getTime()) || Number.isNaN(end.getTime())) return [];
+
+  while (cur <= end) {
+    if (cur.getUTCDay() === 0) {
+      sundays.push(cur.toISOString().slice(0, 10));
+    }
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return sundays;
+};
+
+/**
+ * Returns true if the check-in timestamp is after 10:00 AM IST (10:01 AM onwards).
+ */
+const isLateCheckIn = (date = new Date()) => {
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return false;
+  const ist = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const hours = ist.getHours();
+  const minutes = ist.getMinutes();
+  return hours > 10 || (hours === 10 && minutes > 0);
+};
+
+module.exports = {
+  todayStr,
+  toDateStr,
+  countWorkingDays,
+  getDatesInMonth,
+  getWeekRange,
+  isSundayDateStr,
+  getSundaysInRange,
+  isLateCheckIn,
+};
