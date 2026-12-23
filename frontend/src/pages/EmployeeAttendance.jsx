@@ -3,10 +3,11 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, punchAPI } from "../services/api";
 import { isLateCheckIn } from "../utils/adminData";
+import { downloadCsv } from "../utils/helpers";
 import { Search, Download, Calendar, Clock } from "lucide-react";
 
-const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "--";
-const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "--";
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "--";
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "--";
 
 const STATUS_STYLE = {
   Present:    "bg-emerald-100 text-emerald-700",
@@ -136,15 +137,18 @@ const loadPunchHistory = async () => {
         r.status,
         r.notes || "",
       ]);
-      const csv = [
-        `Employee: ${user?.name || ""}`,
-        `Month: ${filterMonth}`,
-        `Exported: ${new Date().toLocaleString("en-IN")}`,
-        "",
-        headers.join(","),
-        ...rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
-      ].join("\n");
-      triggerDownload(csv, `attendance-summary-${filterMonth}.csv`);
+      downloadCsv(
+        [
+          ["Employee", user?.name || ""],
+          ["Employee ID", user?.employeeId || ""],
+          ["Month", filterMonth],
+          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          [],
+          headers,
+          ...rows,
+        ],
+        `attendance-summary-${filterMonth}.csv`
+      );
     } catch (err) {
       console.error("Export error:", err);
     } finally {
@@ -171,21 +175,23 @@ const loadPunchHistory = async () => {
       };
 
       const headers = ["Date", "Punch In Time", "Punch Out Time", "Action", "Status"];
-      const csv = [
-        `Employee: ${user?.name || ""}  |  ID: ${user?.employeeId || ""}`,
-        `Month: ${filterMonth}`,
-        `Exported: ${new Date().toLocaleString("en-IN")}`,
-        "",
-        headers.join(","),
-        ...sortedP.map((p) => [
-          fmtDate(p.timestamp),
-          fmtTime(p.timestamp),
-          p.action === "Punch In" ? getPunchOut(p, sortedP) : "--",
-          p.action,
-          p.status || "--"
-        ].map((cell) => `"${String(cell || "").replace(/"/g, '""')}"`).join(",")),
-      ].join("\n");
-      triggerDownload(csv, `punch-history-${filterMonth}.csv`);
+      downloadCsv(
+        [
+          ["Employee", user?.name || "", "Employee ID", user?.employeeId || ""],
+          ["Month", filterMonth],
+          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          [],
+          headers,
+          ...sortedP.map((p) => [
+            fmtDate(p.timestamp),
+            p.action === "Punch Out" ? "--" : fmtTime(p.timestamp),
+            p.action === "Punch In" ? getPunchOut(p, sortedP) : (p.action === "Punch Out" ? fmtTime(p.timestamp) : "--"),
+            p.action,
+            p.status || "--",
+          ]),
+        ],
+        `punch-history-${filterMonth}.csv`
+      );
     } catch (err) {
       console.error("Punch export error:", err);
     } finally {
@@ -211,37 +217,29 @@ const loadPunchHistory = async () => {
       };
 
       const headers = ["Date", "Punch In Time", "Punch Out Time", "Action", "Status"];
-      const csv = [
-        `Employee: ${user?.name || ""}  |  ID: ${user?.employeeId || ""}`,
-        `Export Date: ${new Date().toLocaleDateString("en-IN")}`,
-        `Exported: ${new Date().toLocaleString("en-IN")}`,
-        `Total Records: ${punches.length}`,
-        "",
-        headers.join(","),
-        ...sortedAll.map((p) => [
-          fmtDate(p.timestamp),
-          fmtTime(p.timestamp),
-          p.action === "Punch In" ? getPunchOutAll(p, sortedAll) : "--",
-          p.action,
-          p.status || "--"
-        ].map((cell) => `"${String(cell || "").replace(/"/g, '""')}"`).join(",")),
-      ].join("\n");
-      triggerDownload(csv, `all-time-punch-history.csv`);
+      downloadCsv(
+        [
+          ["Employee", user?.name || "", "Employee ID", user?.employeeId || ""],
+          ["Export Date", new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Total Records", punches.length],
+          [],
+          headers,
+          ...sortedAll.map((p) => [
+            fmtDate(p.timestamp),
+            p.action === "Punch Out" ? "--" : fmtTime(p.timestamp),
+            p.action === "Punch In" ? getPunchOutAll(p, sortedAll) : (p.action === "Punch Out" ? fmtTime(p.timestamp) : "--"),
+            p.action,
+            p.status || "--",
+          ]),
+        ],
+        `all-time-punch-history.csv`
+      );
     } catch (err) {
       console.error("All punch export error:", err);
     } finally {
       setExportingAllPunch(false);
     }
-  };
-
-  const triggerDownload = (csv, filename) => {
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a");
-    a.href     = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (

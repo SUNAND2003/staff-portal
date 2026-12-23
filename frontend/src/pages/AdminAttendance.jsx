@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
-import { getAvatarUrl } from "../utils/helpers";
+import { getAvatarUrl, downloadCsv } from "../utils/helpers";
 import { mapAttendanceRecord, getCompletedHours } from "../utils/adminData";
 import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock, ChevronDown } from "lucide-react";
 import { attendanceAPI, punchAPI, employeeAPI } from "../services/api";
@@ -166,10 +166,10 @@ useEffect(() => {
   const handleExportCSV = async () => {
     setExporting(true);
     try {
-      const exportDate = new Date().toLocaleDateString("en-IN");
+      const exportDate = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
       const headers = ["Date", "Employee ID", "Name", "Department", "Check In", "Check Out", "Hours", "Status"];
       const rows = filtered.map((r) => [
-        r.date || new Date().toLocaleDateString("en-IN"),
+        r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : exportDate),
         r.id,
         r.name,
         r.department,
@@ -178,12 +178,10 @@ useEffect(() => {
         r.hours,
         r.status,
       ]);
-      const csv = [
-        `Export Date: ${exportDate}`,
-        headers.join(","),
-        ...rows.map((r) => r.map((cell) => `"${String(cell || "").replace(/"/g, '""')}"`).join(","))
-      ].join("\n");
-      triggerDownload(csv, `attendance-${new Date().toISOString().split('T')[0]}.csv`);
+      downloadCsv(
+        [["Export Date", exportDate], [], headers, ...rows],
+        `attendance-${todayStr()}.csv`
+      );
     } catch (err) {
       console.error("Error exporting:", err);
     } finally {
@@ -272,41 +270,32 @@ useEffect(() => {
 
       const headers = ["Date", "Punch In Time", "Punch Out Time", "Employee ID", "Employee Name", "Action", "Status"];
       const rows = punches.map((p) => [
-        p.date || (p.timestamp ? new Date(p.timestamp).toISOString().split('T')[0] : "--"),
-        p.timestamp ? new Date(p.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "--",
-        p.action === "Punch In" ? getPunchOutTime(p) : "--",
+        p.date || (p.timestamp ? new Date(p.timestamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "--"),
+        p.action === "Punch Out" ? "--" : (p.timestamp ? fmtTime(p.timestamp) : "--"),
+        p.action === "Punch In" ? getPunchOutTime(p) : (p.action === "Punch Out" && p.timestamp ? fmtTime(p.timestamp) : "--"),
         p.employeeId || "--",
         p.employeeName || "--",
         p.action || "--",
         p.status || "--",
       ]);
 
-      const csv = [
-        headerLabel,
-        `Exported: ${new Date().toLocaleString("en-IN")}`,
-        `Total Records: ${punches.length}`,
-        "",
-        headers.join(","),
-        ...rows.map((r) => r.map((cell) => `"${String(cell || "").replace(/"/g, '""')}"`).join(","))
-      ].join("\n");
-
-      triggerDownload(csv, filename);
+      downloadCsv(
+        [
+          [headerLabel],
+          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Total Records", punches.length],
+          [],
+          headers,
+          ...rows,
+        ],
+        filename
+      );
     } catch (err) {
       console.error("[PunchExport] error:", err);
       alert(`Export failed: ${err.message || "Unknown error — check browser console."}`);
     } finally {
       setExportingPunch(false);
     }
-  };
-
-  const triggerDownload = (csv, filename) => {
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a");
-    a.href     = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const filtered = attendance.filter((r) => {

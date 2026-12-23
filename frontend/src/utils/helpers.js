@@ -164,3 +164,35 @@ export const getStatusLabel = (status) => {
   };
   return labels[status] || status;
 };
+
+/**
+ * Escape a single CSV cell value (RFC 4180) and wrap in double quotes.
+ */
+export const csvCell = (val) => {
+  const str = val === null || val === undefined ? '' : String(val);
+  return `"${str.replace(/"/g, '""')}"`;
+};
+
+/**
+ * Convert an array of cell values into a properly escaped CSV row.
+ */
+export const toCsvRow = (cells = []) => cells.map(csvCell).join(',');
+
+/**
+ * Download an array of CSV rows (or strings) with a UTF-8 BOM so Excel opens
+ * special characters (e.g. em-dash, IST timestamps) cleanly without garbling.
+ */
+export const downloadCsv = (rows, filename) => {
+  const content = rows
+    .map((r) => (Array.isArray(r) ? toCsvRow(r) : String(r)))
+    .join('\r\n');
+  const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};

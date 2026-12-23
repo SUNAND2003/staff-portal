@@ -5,6 +5,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, reportsAPI } from "../services/api";
 import { mapAttendanceRecord, isLateCheckIn } from "../utils/adminData";
+import { downloadCsv } from "../utils/helpers";
 import {
   Search, Activity, Users, Clock3, Download,
   Radio, ChevronDown, UserCheck, Coffee,
@@ -302,41 +303,53 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     if (!report) return;
     setExporting(true);
     try {
-      const lines = [
-        `Employee Report — ${user?.name || ""}`,
-        `Period: ${filterType}${startDate ? ` (${startDate} to ${endDate})` : ""}`,
-        `Exported: ${new Date().toLocaleString("en-IN")}`,
-        "",
-        "=== ATTENDANCE SUMMARY ===",
-        `Total Days,${report.totalDays}`,
-        `Present Days,${report.presentDays}`,
-        `Absent Days,${report.absentDays}`,
-        `Late Days,${report.lateDays}`,
-        `Total Hours,${report.totalHours}h`,
-        `Avg Hours/Day,${report.avgHours}h`,
-        `Break Time,${report.totalBreak}h`,
-        `Attendance %,${report.attendancePercent}%`,
-        `Leave Days,${report.leaveDays}`,
-        "",
-        "=== TASK SUMMARY ===",
-        `Total Tasks,${report.taskStats?.total}`,
-        `Completed,${report.taskStats?.completed}`,
-        `In Progress,${report.taskStats?.inProgress}`,
-        `Pending,${report.taskStats?.pending}`,
-        `On Hold,${report.taskStats?.onHold}`,
-        "",
-        "=== WEEKLY HOURS ===",
-        "Day,Work Hours,Break Hours",
-        ...(report.weeklyData || []).map((d) => `${d.day},${d.work},${d.break}`),
+      const statusLabel = (s) =>
+        s === "on_leave" ? "On Leave" :
+        s === "on_break" ? "On Break" :
+        s ? s.charAt(0).toUpperCase() + s.slice(1) : "Absent";
+
+      const rows = [
+        ["Employee Report", user?.name || ""],
+        ["Employee ID", user?.employeeId || ""],
+        ["Period", `${filterType}${startDate ? ` (${startDate} to ${endDate})` : ""}`],
+        ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+        [],
+        ["ATTENDANCE SUMMARY"],
+        ["Total Days", report.totalDays ?? 0],
+        ["Working Days", report.workingDays ?? report.totalDays ?? 0],
+        ["Present Days", report.presentDays ?? 0],
+        ["Absent Days", report.absentDays ?? 0],
+        ["Late Days", report.lateDays ?? 0],
+        ["Leave Days", report.leaveDays ?? 0],
+        ["Total Hours", `${report.totalHours ?? 0}h`],
+        ["Avg Hours/Day", `${report.avgHours ?? 0}h`],
+        ["Break Time", `${report.totalBreak ?? 0}h`],
+        ["Attendance %", `${report.attendancePercent ?? 0}%`],
+        [],
+        ["DAILY ATTENDANCE LOG"],
+        ["Date", "Day", "Punch In", "Punch Out", "Hours Worked", "Status"],
+        ...(report.monthlyData || []).map((d) => [
+          d.fullDate || "",
+          `Day ${d.date}`,
+          fmtTime(d.checkIn),
+          fmtTime(d.checkOut),
+          `${d.hours ?? 0}h`,
+          statusLabel(d.status),
+        ]),
+        [],
+        ["TASK SUMMARY"],
+        ["Total Tasks", report.taskStats?.total ?? 0],
+        ["Completed", report.taskStats?.completed ?? 0],
+        ["In Progress", report.taskStats?.inProgress ?? 0],
+        ["Pending", report.taskStats?.pending ?? 0],
+        ["On Hold", report.taskStats?.onHold ?? 0],
+        [],
+        ["WEEKLY HOURS"],
+        ["Day", "Work Hours", "Break Hours"],
+        ...(report.weeklyData || []).map((d) => [d.day, d.work, d.break]),
       ];
-      const csv = lines.join("\n");
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href     = url;
-      a.download = `my-report-${filterType}-${localTodayStr()}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+
+      downloadCsv(rows, `my-report-${filterType}-${localTodayStr()}.csv`);
     } finally {
       setExporting(false);
     }
@@ -705,17 +718,29 @@ function AdminReportView({ filterType, startDate, endDate }) {
   };
 
   const handleExport = () => {
-    const exportDate = new Date().toLocaleDateString("en-IN");
-    const headers = ["Date","Employee ID","Name","Department","Check In","Check Out","Hours","Status"];
-    const rows = filtered.map((r) =>
-      [`"${r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : "")}"`,`"${r.id}"`,`"${r.name}"`,`"${r.department}"`,`"${r.checkIn}"`,`"${r.checkOut}"`,`"${r.hours}"`,`"${r.status}"`].join(",")
+    const exportDate = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+    const headers = ["Date", "Employee ID", "Name", "Department", "Check In", "Check Out", "Hours", "Status"];
+    const dataRows = filtered.map((r) => [
+      r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : ""),
+      r.id || "",
+      r.name || "",
+      r.department || "",
+      r.checkIn || "--",
+      r.checkOut || "--",
+      r.hours || "--",
+      r.status || "Absent",
+    ]);
+    downloadCsv(
+      [
+        ["Export Date", exportDate],
+        ["Filter", filterType],
+        ["Total Records", filtered.length],
+        [],
+        headers,
+        ...dataRows,
+      ],
+      `attendance-${filterType}-${localTodayStr()}.csv`
     );
-    const csv = [`Export Date: ${exportDate}`, `Filter: ${filterType}`, headers.map(h=>`"${h}"`).join(","), ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a"); a.href = url;
-    a.download = `attendance-${filterType}-${localTodayStr()}.csv`; a.click();
-    URL.revokeObjectURL(url);
   };
 
   const filtered = reports.filter((r) => {
