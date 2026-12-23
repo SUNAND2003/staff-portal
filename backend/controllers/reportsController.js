@@ -1,4 +1,5 @@
 const Attendance = require('../models/Attendance');
+const Punch      = require('../models/Punch');
 const Leave      = require('../models/Leave');
 const Task       = require('../models/Task');
 const WorkLog    = require('../models/WorkLog');
@@ -56,8 +57,13 @@ exports.getReport = async (req, res) => {
 
     const attendanceFilter = { ...empFilter, date: { $gte: startDate, $lte: endDate } };
 
-    const [attendance, leaves, tasks, workLogs, config] = await Promise.all([
+    const [rawAttendance, punches, leaves, tasks, workLogs, config] = await Promise.all([
       Attendance.find(attendanceFilter).sort({ date: 1 }).lean(),
+      Punch.find({
+        ...empFilter,
+        date: { $gte: startDate, $lte: endDate },
+        action: { $in: ['Punch In', 'Punch Out'] },
+      }).sort({ timestamp: 1 }).lean(),
       Leave.find({
         ...(empFilter.employee ? { employee: empFilter.employee } : {}),
         status: { $in: ['approved', 'pending'] },
@@ -70,6 +76,37 @@ exports.getReport = async (req, res) => {
       WorkingHours.findOne().lean().catch(() => null),
     ]);
     const cutoffMinutes = getLateCutoffMinutes(config);
+
+    // Fallback map from Punch collection in case an Attendance doc is missing checkIn/checkOut
+    const punchInMap = new Map();
+    const punchOutMap = new Map();
+    for (const p of punches) {
+      const key = `${String(p.employee)}_${p.date}`;
+      if (p.action === 'Punch In' && !punchInMap.has(key)) {
+        punchInMap.set(key, p.timestamp);
+      } else if (p.action === 'Punch Out') {
+        punchOutMap.set(key, p.timestamp);
+      }
+    }
+
+    const todayIst = toDateStr(now);
+    const attendance = rawAttendance.map((r) => {
+      const key = `${String(r.employee)}_${r.date}`;
+      const isMarkedOff = r.status === 'absent' || r.status === 'on_leave';
+      const checkIn = r.checkIn || (!isMarkedOff ? punchInMap.get(key) || null : null);
+      const checkOut = r.checkOut || (!isMarkedOff ? punchOutMap.get(key) || null : null);
+      let totalHours = r.totalHours || 0;
+      if (checkIn && !checkOut && r.date === todayIst && totalHours === 0) {
+        const elapsedSec = Math.max(0, Math.floor((now.getTime() - new Date(checkIn).getTime()) / 1000) - (r.breakSeconds || 0));
+        totalHours = Math.round((elapsedSec / 3600) * 100) / 100;
+      }
+      return {
+        ...r,
+        checkIn,
+        checkOut,
+        totalHours,
+      };
+    });
 
     // ── Attendance stats ──
     const presentDays = attendance.filter(isRecordPresent).length;

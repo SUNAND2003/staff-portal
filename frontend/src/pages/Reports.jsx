@@ -39,7 +39,13 @@ const TASK_STATUS_STYLE = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtTime = (iso) =>
-  iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "--";
+  iso
+    ? new Date(iso).toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Kolkata",
+      })
+    : "--";
 
 const initials = (name = "") =>
   name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2);
@@ -192,7 +198,84 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     try {
       const params = buildFilter(filterType, startDate, endDate);
       const data = await reportsAPI.get(params);
-      setReport(data);
+      if (!data) {
+        setReport(null);
+        return;
+      }
+
+      // Cross-fetch employee attendance records for the same date window so Punch In / Out
+      // times and status overrides are always available in Daily Attendance Log
+      let myRecords = [];
+      if (data.startDate && data.endDate) {
+        try {
+          const myRes = await attendanceAPI.getMyAttendance({
+            from: data.startDate,
+            to: data.endDate,
+          });
+          myRecords = unwrap(myRes, "records", "attendance", "data");
+        } catch {
+          myRecords = [];
+        }
+      }
+
+      const byFullDate = new Map();
+      const byDayNum = new Map();
+      for (const rec of myRecords) {
+        if (rec.date) {
+          byFullDate.set(rec.date, rec);
+          const dayNum = parseInt(String(rec.date).split("-")[2], 10);
+          if (!Number.isNaN(dayNum) && !byDayNum.has(dayNum)) byDayNum.set(dayNum, rec);
+        }
+      }
+
+      const resolveRowStatus = (row) => {
+        if (row.rawStatus === "on_leave" || row.status === "on_leave") return "on_leave";
+        if (row.rawStatus === "absent") return "absent";
+        if (row.rawStatus === "on_break" || row.status === "on_break") return "on_break";
+        if (row.checkIn) {
+          const late = (typeof row.lateCutoffMinutes === "number" || row.statusOverridden)
+            ? Boolean(row.isLate)
+            : isLateCheckIn(row.checkIn);
+          return late ? "late" : "present";
+        }
+        return row.status || "absent";
+      };
+
+      const mergedMonthly = (data.monthlyData || []).map((d) => {
+        const rec = (d.fullDate && byFullDate.get(d.fullDate)) || byDayNum.get(d.date);
+        const merged = {
+          ...d,
+          checkIn: d.checkIn || rec?.checkIn || null,
+          checkOut: d.checkOut || rec?.checkOut || null,
+          rawStatus: d.rawStatus || rec?.status,
+          isLate: rec && typeof rec.lateCutoffMinutes === "number" ? rec.isLate : d.isLate,
+          lateCutoffMinutes: typeof d.lateCutoffMinutes === "number" ? d.lateCutoffMinutes : rec?.lateCutoffMinutes,
+          statusOverridden: Boolean(d.statusOverridden || rec?.statusOverridden),
+          hours: d.hours || (rec?.totalHours ? Math.round(rec.totalHours * 10) / 10 : 0),
+        };
+        merged.status = resolveRowStatus(merged);
+        return merged;
+      });
+
+      if (mergedMonthly.length > 0) {
+        const presentDays = mergedMonthly.filter((r) => r.status === "present" || r.status === "late" || r.status === "on_break").length;
+        const absentDays  = mergedMonthly.filter((r) => r.status === "absent").length;
+        const lateDays    = mergedMonthly.filter((r) => r.status === "late").length;
+        const leaveAtt    = mergedMonthly.filter((r) => r.status === "on_leave").length;
+        const workingDays = Math.max(0, mergedMonthly.length - leaveAtt);
+        setReport({
+          ...data,
+          presentDays,
+          absentDays,
+          lateDays,
+          workingDays,
+          leaveDays: Math.max(data.leaveDays || 0, leaveAtt),
+          attendancePercent: workingDays > 0 ? Math.min(100, Math.round((presentDays / workingDays) * 100)) : 0,
+          monthlyData: mergedMonthly,
+        });
+      } else {
+        setReport(data);
+      }
     } catch (e) {
       console.error("Employee report error:", e);
       setReport(null);
@@ -486,27 +569,19 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-slate-50">
-                  {["Day", "Check In", "Hours Worked", "Status"].map((h) => (
+                  {["Day", "Punch In", "Punch Out", "Hours Worked", "Status"].map((h) => (
                     <th key={h} className="px-3.5 sm:px-5 py-3 sm:py-4 text-left text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {report.monthlyData.map((d, i) => {
-                  let rowStatus = d.status;
-                  if (d.rawStatus === "on_leave") rowStatus = "on_leave";
-                  else if (d.rawStatus === "absent") rowStatus = "absent";
-                  else if (d.rawStatus === "on_break") rowStatus = "on_break";
-                  else if (d.checkIn) {
-                    const late = (typeof d.lateCutoffMinutes === "number" || d.statusOverridden)
-                      ? Boolean(d.isLate)
-                      : isLateCheckIn(d.checkIn);
-                    rowStatus = late ? "late" : "present";
-                  }
+                  const rowStatus = d.status || "absent";
                   return (
                     <tr key={i} className="transition-all hover:bg-slate-50">
                       <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
-                      <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-600 whitespace-nowrap">{fmtTime(d.checkIn)}</td>
+                      <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">{fmtTime(d.checkIn)}</td>
+                      <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-500 whitespace-nowrap">{fmtTime(d.checkOut)}</td>
                       <td className="px-3.5 sm:px-5 py-3">
                         <div className="flex items-center gap-2">
                           <div className="h-1.5 w-16 sm:w-24 rounded-full bg-gray-100">
