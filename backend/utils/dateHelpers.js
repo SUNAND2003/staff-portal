@@ -98,13 +98,14 @@ const getSundaysInRange = (startDateStr, endDateStr, maxDateStr = todayStr()) =>
 
 /**
  * Returns true if the check-in timestamp is after 10:00 AM IST (10:01 AM onwards).
+ * Uses fixed UTC+05:30 offset so server timezone/locale never affects IST calculation.
  */
 const isLateCheckIn = (date = new Date()) => {
   const d = new Date(date);
   if (Number.isNaN(d.getTime())) return false;
-  const ist = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-  const hours = ist.getHours();
-  const minutes = ist.getMinutes();
+  const ist = new Date(d.getTime() + 330 * 60 * 1000);
+  const hours = ist.getUTCHours();
+  const minutes = ist.getUTCMinutes();
   return hours > 10 || (hours === 10 && minutes > 0);
 };
 

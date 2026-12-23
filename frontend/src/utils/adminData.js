@@ -121,9 +121,9 @@ export const isLateCheckIn = (checkIn) => {
   if (!checkIn || checkIn === "—") return false;
   const d = new Date(checkIn);
   if (Number.isNaN(d.getTime())) return false;
-  const ist = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-  const hours = ist.getHours();
-  const minutes = ist.getMinutes();
+  const ist = new Date(d.getTime() + 330 * 60 * 1000);
+  const hours = ist.getUTCHours();
+  const minutes = ist.getUTCMinutes();
   return hours > 10 || (hours === 10 && minutes > 0);
 };
 

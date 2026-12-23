@@ -111,6 +111,10 @@ exports.getReport = async (req, res) => {
         date:   parseInt(r.date.split('-')[2]),
         hours:  Math.round((r.totalHours || 0) * 10) / 10,
         status,
+        checkIn: r.checkIn || null,
+        rawStatus: r.status,
+        isLate: Boolean(r.isLate),
+        statusOverridden: Boolean(r.statusOverridden),
       };
     });
 

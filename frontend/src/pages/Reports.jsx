@@ -497,31 +497,41 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {report.monthlyData.map((d, i) => (
-                  <tr key={i} className="transition-all hover:bg-slate-50">
-                    <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
-                    <td className="px-3.5 sm:px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-16 sm:w-24 rounded-full bg-gray-100">
-                          <div
-                            className="h-1.5 rounded-full bg-indigo-500"
-                            style={{ width: `${Math.min(100, (d.hours / 10) * 100)}%` }}
-                          />
+                {report.monthlyData.map((d, i) => {
+                  let rowStatus = d.status;
+                  if (d.rawStatus === "on_leave") rowStatus = "on_leave";
+                  else if (d.rawStatus === "absent") rowStatus = "absent";
+                  else if (d.rawStatus === "on_break") rowStatus = "on_break";
+                  else if (d.checkIn) {
+                    const late = d.statusOverridden ? Boolean(d.isLate) : isLateCheckIn(d.checkIn);
+                    rowStatus = late ? "late" : "present";
+                  }
+                  return (
+                    <tr key={i} className="transition-all hover:bg-slate-50">
+                      <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
+                      <td className="px-3.5 sm:px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-16 sm:w-24 rounded-full bg-gray-100">
+                            <div
+                              className="h-1.5 rounded-full bg-indigo-500"
+                              style={{ width: `${Math.min(100, (d.hours / 10) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-bold text-gray-700">{d.hours}h</span>
                         </div>
-                        <span className="text-xs font-bold text-gray-700">{d.hours}h</span>
-                      </div>
-                    </td>
-                    <td className="px-3.5 sm:px-5 py-3">
-                      <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize ${
-                        d.status === "present"   ? "bg-emerald-100 text-emerald-700" :
-                        d.status === "late"      ? "bg-amber-100 text-amber-700"     :
-                        d.status === "on_break"  ? "bg-yellow-100 text-yellow-700"   :
-                        d.status === "on_leave"  ? "bg-blue-100 text-blue-700"       :
-                        "bg-slate-100 text-slate-500"
-                      }`}>{d.status === "on_leave" ? "On Leave" : d.status === "on_break" ? "On Break" : d.status}</span>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3.5 sm:px-5 py-3">
+                        <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize ${
+                          rowStatus === "present"   ? "bg-emerald-100 text-emerald-700" :
+                          rowStatus === "late"      ? "bg-amber-100 text-amber-700"     :
+                          rowStatus === "on_break"  ? "bg-yellow-100 text-yellow-700"   :
+                          rowStatus === "on_leave"  ? "bg-blue-100 text-blue-700"       :
+                          "bg-slate-100 text-slate-500"
+                        }`}>{rowStatus === "on_leave" ? "On Leave" : rowStatus === "on_break" ? "On Break" : rowStatus}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
