@@ -334,7 +334,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
           fmtTime(d.checkIn),
           fmtTime(d.checkOut),
           `${d.hours ?? 0}h`,
-          statusLabel(d.status),
+          d.status === "on_leave" && isSundayDate(d.fullDate) ? "Sunday Leave" : statusLabel(d.status),
         ]),
         [],
         ["TASK SUMMARY"],
@@ -722,16 +722,19 @@ function AdminReportView({ filterType, startDate, endDate }) {
   const handleExport = () => {
     const exportDate = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
     const headers = ["Date", "Employee ID", "Name", "Department", "Check In", "Check Out", "Hours", "Status"];
-    const dataRows = filtered.map((r) => [
-      r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : ""),
-      r.id || "",
-      r.name || "",
-      r.department || "",
-      r.checkIn || "--",
-      r.checkOut || "--",
-      r.hours || "--",
-      r.status || "Absent",
-    ]);
+    const dataRows = filtered.map((r) => {
+      const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+      return [
+        r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : ""),
+        r.id || "",
+        r.name || "",
+        r.department || "",
+        r.checkIn || "--",
+        r.checkOut || "--",
+        r.hours || "--",
+        isSundayLeave ? "Sunday Leave" : (r.status || "Absent"),
+      ];
+    });
     downloadCsv(
       [
         ["Export Date", exportDate],
@@ -864,13 +867,17 @@ function AdminReportView({ filterType, startDate, endDate }) {
                   : (typeof item.lateCutoffMinutes === "number" || item.statusOverridden)
                     ? Boolean(item.isLate)
                     : isLateCheckIn(item.checkIn);
+                const isSundayLeave = item.status === "on_leave" && isSundayDate(item.date || item.checkIn);
                 const statusKey = item.status === "working" && late ? "late" : item.status;
-                const badge   = STATUS_BADGE[statusKey] || STATUS_BADGE.absent;
+                const badge   = isSundayLeave
+                  ? { label: "Sunday Leave", cls: "bg-red-100 text-red-700" }
+                  : (STATUS_BADGE[statusKey] || STATUS_BADGE.absent);
                 return (
                   <div key={item._id || i} className="flex items-center gap-3 px-4 py-3.5 sm:px-6 sm:py-4 transition-all hover:bg-slate-50">
                     <div className="relative shrink-0">
                       <Avatar name={empName} />
                       <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
+                        isSundayLeave              ? "bg-red-500"   :
                         item.status === "on_break" ? "bg-amber-400" :
                         item.status === "absent"   ? "bg-red-500"   :
                         item.status === "on_leave" ? "bg-purple-500":

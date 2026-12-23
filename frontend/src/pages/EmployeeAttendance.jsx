@@ -110,6 +110,19 @@ useEffect(() => {
   if (activeTab === "punch") loadPunchHistory();
 }, [activeTab, filterMonth]); // this is already correct, but ensure loadPunchHistory is stable
 
+useEffect(() => {
+  const handleSync = () => {
+    loadAttendance();
+    if (activeTab === "punch") loadPunchHistory();
+  };
+  window.addEventListener("punch", handleSync);
+  window.addEventListener("attendanceUpdate", handleSync);
+  return () => {
+    window.removeEventListener("punch", handleSync);
+    window.removeEventListener("attendanceUpdate", handleSync);
+  };
+}, [filterMonth, activeTab]);
+
   const loadAttendance = async () => {
     try {
       setLoading(true);
@@ -192,7 +205,7 @@ const loadPunchHistory = async () => {
         fmtTime(r.checkIn),
         fmtTime(r.checkOut),
         r.totalHours ? `${r.totalHours}h` : "--",
-        r.status,
+        r.status === "On Leave" && isSundayDate(r.date) ? "Sunday Leave" : r.status,
         r.notes || "",
       ]);
       downloadCsv(

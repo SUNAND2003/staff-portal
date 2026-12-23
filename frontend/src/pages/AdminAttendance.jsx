@@ -144,6 +144,17 @@ useEffect(() => {
   return () => clearInterval(id);
 }, [reload]);
 
+// Sync immediately when punch or status updates occur in the same browser
+useEffect(() => {
+  const handleSync = () => reload(true);
+  window.addEventListener("punch", handleSync);
+  window.addEventListener("attendanceUpdate", handleSync);
+  return () => {
+    window.removeEventListener("punch", handleSync);
+    window.removeEventListener("attendanceUpdate", handleSync);
+  };
+}, [reload]);
+
   const handleStatusChange = async (recordId, newStatus) => {
     if (!recordId) return;
     setAttendance((prev) =>
@@ -168,16 +179,19 @@ useEffect(() => {
     try {
       const exportDate = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
       const headers = ["Date", "Employee ID", "Name", "Department", "Check In", "Check Out", "Hours", "Status"];
-      const rows = filtered.map((r) => [
-        r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : exportDate),
-        r.id,
-        r.name,
-        r.department,
-        r.checkIn,
-        r.checkOut,
-        r.hours,
-        r.status,
-      ]);
+      const rows = filtered.map((r) => {
+        const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+        return [
+          r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : exportDate),
+          r.id,
+          r.name,
+          r.department,
+          r.checkIn,
+          r.checkOut,
+          r.hours,
+          isSundayLeave ? "Sunday Leave" : r.status,
+        ];
+      });
       downloadCsv(
         [["Export Date", exportDate], [], headers, ...rows],
         `attendance-${todayStr()}.csv`

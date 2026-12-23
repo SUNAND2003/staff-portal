@@ -285,8 +285,12 @@ export default function Dashboard() {
               </div>
 
               {isOnLeaveToday && (
-                <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-2xl bg-blue-500/20 text-blue-200 px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md border border-blue-400/30">
-                  <Calendar size={13} className="text-blue-300 shrink-0" />
+                <div className={`inline-flex items-center gap-2 rounded-xl sm:rounded-2xl px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md border ${
+                  isSunday
+                    ? "bg-red-500/20 text-red-200 border-red-400/30"
+                    : "bg-blue-500/20 text-blue-200 border-blue-400/30"
+                }`}>
+                  <Calendar size={13} className={`${isSunday ? "text-red-300" : "text-blue-300"} shrink-0`} />
                   {isSunday ? "Sunday Leave" : "On Leave"}
                 </div>
               )}
@@ -320,10 +324,10 @@ export default function Dashboard() {
               <div
                 style={{
                   padding: "14px 16px",
-                  background: "#eff6ff",
+                  background: isSunday ? "#fef2f2" : "#eff6ff",
                   borderRadius: 10,
-                  border: "1px solid #bfdbfe",
-                  color: "#1e40af",
+                  border: isSunday ? "1px solid #fecaca" : "1px solid #bfdbfe",
+                  color: isSunday ? "#b91c1c" : "#1e40af",
                   fontSize: 14,
                   fontWeight: 600,
                   textAlign: "center",
@@ -334,7 +338,7 @@ export default function Dashboard() {
                   gap: 8,
                 }}
               >
-                <Calendar size={16} color="#2563eb" />
+                <Calendar size={16} color={isSunday ? "#dc2626" : "#2563eb"} />
                 <span>
                   {isSunday
                     ? "Today is Sunday — Weekly Leave. Attendance punch is disabled."

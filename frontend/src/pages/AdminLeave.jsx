@@ -82,6 +82,7 @@ export default function AdminLeave() {
     try {
       const updatedLeaves = await updateLeaveRequest(id, action);
       setLeaves(updatedLeaves || []);
+      window.dispatchEvent(new CustomEvent("attendanceUpdate"));
       toast.success(`Leave request ${action.toLowerCase()} successfully`);
     } catch (error) {
       console.error("Failed to update leave:", error);
