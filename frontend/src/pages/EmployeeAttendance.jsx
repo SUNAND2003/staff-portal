@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, punchAPI } from "../services/api";
 import { isLateCheckIn } from "../utils/adminData";
 import { downloadCsv } from "../utils/helpers";
-import { Search, Download, Calendar, Clock } from "lucide-react";
+import { Search, Download, Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 
 const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "--";
 const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "--";
@@ -47,6 +47,62 @@ export default function EmployeeAttendance() {
   const [exportingPunch, setExportingPunch] = useState(false);
   const [exportingAllPunch, setExportingAllPunch] = useState(false);
   const [activeTab, setActiveTab] = useState("summary"); // "summary" | "punch"
+  const [selectedDay, setSelectedDay] = useState(null);
+
+  const todayIst = useMemo(
+    () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+    []
+  );
+
+  const calendarData = useMemo(() => {
+    const [yStr, mStr] = filterMonth.split("-");
+    const year = parseInt(yStr, 10);
+    const month = parseInt(mStr, 10);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
+    const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+
+    const recordMap = new Map();
+    for (const rec of attendance) {
+      const key = typeof rec.date === "string" ? rec.date.slice(0, 10) : "";
+      if (key) recordMap.set(key, rec);
+    }
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push({ empty: true, key: `empty-${i}` });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const weekday = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+      const isSunday = weekday === 0;
+      const record = recordMap.get(dateStr) || null;
+      const isFuture = dateStr > todayIst;
+      cells.push({
+        empty: false,
+        key: dateStr,
+        day: d,
+        dateStr,
+        isSunday,
+        isToday: dateStr === todayIst,
+        isFuture,
+        record,
+      });
+    }
+    return { year, month, monthLabel, cells };
+  }, [filterMonth, attendance, todayIst]);
+
+  const shiftMonth = (delta) => {
+    const [yStr, mStr] = filterMonth.split("-");
+    const d = new Date(Date.UTC(parseInt(yStr, 10), parseInt(mStr, 10) - 1 + delta, 1));
+    const next = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    setSelectedDay(null);
+    setFilterMonth(next);
+  };
 
   useEffect(() => { loadAttendance(); }, [filterMonth]);
  // Replace the punch useEffect:
@@ -329,6 +385,188 @@ const loadPunchHistory = async () => {
 
         {activeTab === "summary" && (
           <>
+            {/* ATTENDANCE CALENDAR SECTION */}
+            <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-gray-900 shrink-0">
+                    <Calendar size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-black text-gray-900">Attendance Calendar</h3>
+                    <p className="text-xs sm:text-sm text-gray-400">{calendarData.monthLabel}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {/* Legend */}
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs font-semibold text-gray-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-md bg-emerald-500 border border-emerald-600" />
+                      Present
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-md bg-red-500 border border-red-600" />
+                      Sunday
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-md bg-amber-400 border border-amber-500" />
+                      Late
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-md bg-blue-400 border border-blue-500" />
+                      Leave
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded-md bg-slate-200 border border-slate-300" />
+                      Absent
+                    </span>
+                  </div>
+
+                  {/* Month Switcher */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => shiftMonth(-1)}
+                      className="rounded-xl border border-gray-200 bg-slate-50 p-2 text-gray-700 hover:bg-gray-100 active:scale-95 transition-all"
+                      aria-label="Previous month"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="min-w-[110px] text-center text-xs sm:text-sm font-bold text-gray-800">
+                      {calendarData.monthLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => shiftMonth(1)}
+                      className="rounded-xl border border-gray-200 bg-slate-50 p-2 text-gray-700 hover:bg-gray-100 active:scale-95 transition-all"
+                      aria-label="Next month"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3.5 sm:p-6">
+                {/* Weekday Header */}
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 mb-2">
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, idx) => (
+                    <div
+                      key={day}
+                      className={`text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider py-1 ${
+                        idx === 0 ? "text-red-600" : "text-gray-400"
+                      }`}
+                    >
+                      {day}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Calendar Days Grid */}
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+                  {calendarData.cells.map((cell) => {
+                    if (cell.empty) {
+                      return <div key={cell.key} className="h-12 sm:h-16 rounded-xl sm:rounded-2xl bg-slate-50/40" />;
+                    }
+
+                    const status = cell.record?.status || null;
+                    let cellCls = "border-gray-100 bg-slate-50/70 text-gray-500 hover:bg-slate-100";
+                    let label = "";
+
+                    if (cell.isSunday) {
+                      cellCls = "border-red-200 bg-red-100 text-red-700 hover:bg-red-200/70";
+                      label = "Sunday";
+                    } else if (status === "Present") {
+                      cellCls = "border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200/70";
+                      label = "Present";
+                    } else if (status === "Late") {
+                      cellCls = "border-amber-200 bg-amber-100 text-amber-800 hover:bg-amber-200/70";
+                      label = "Late";
+                    } else if (status === "On Break") {
+                      cellCls = "border-yellow-200 bg-yellow-100 text-yellow-800 hover:bg-yellow-200/70";
+                      label = "Break";
+                    } else if (status === "On Leave") {
+                      cellCls = "border-blue-200 bg-blue-100 text-blue-800 hover:bg-blue-200/70";
+                      label = "Leave";
+                    } else if (status === "Absent" || (!cell.isFuture && !cell.isToday && !cell.record)) {
+                      cellCls = "border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200/70";
+                      label = status ? "Absent" : "";
+                    } else if (cell.isFuture) {
+                      cellCls = "border-gray-100 bg-white text-gray-300";
+                    }
+
+                    const isSelected = selectedDay?.dateStr === cell.dateStr;
+
+                    return (
+                      <button
+                        key={cell.key}
+                        type="button"
+                        onClick={() => setSelectedDay(isSelected ? null : cell)}
+                        title={`${cell.dateStr}${label ? ` · ${label}` : ""}`}
+                        className={`relative flex h-12 sm:h-16 flex-col items-center justify-center rounded-xl sm:rounded-2xl border p-1 transition-all cursor-pointer ${cellCls} ${
+                          cell.isToday ? "ring-2 ring-gray-900 ring-offset-1" : ""
+                        } ${isSelected ? "scale-[1.03] shadow-md ring-2 ring-indigo-500" : ""}`}
+                      >
+                        <span className="text-xs sm:text-sm font-black leading-none">{cell.day}</span>
+                        {label && (
+                          <span className="mt-1 hidden sm:inline-block text-[10px] font-bold leading-none truncate max-w-full px-1">
+                            {label}
+                          </span>
+                        )}
+                        {label && (
+                          <span
+                            className={`mt-1 h-1.5 w-1.5 rounded-full sm:hidden ${
+                              cell.isSunday
+                                ? "bg-red-500"
+                                : status === "Present"
+                                  ? "bg-emerald-600"
+                                  : status === "Late"
+                                    ? "bg-amber-500"
+                                    : status === "On Leave"
+                                      ? "bg-blue-500"
+                                      : "bg-slate-400"
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Day Details Bar */}
+                {selectedDay && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm">
+                    <div className="flex items-center gap-2 font-bold text-gray-900">
+                      <span>{fmtDate(selectedDay.dateStr)}</span>
+                      {selectedDay.isSunday && (
+                        <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
+                          Sunday (Weekly Off)
+                        </span>
+                      )}
+                      {!selectedDay.isSunday && selectedDay.record && (
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[selectedDay.record.status]}`}>
+                          {selectedDay.record.status}
+                        </span>
+                      )}
+                      {!selectedDay.isSunday && !selectedDay.record && (
+                        <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                          {selectedDay.isFuture ? "Upcoming" : "No Record"}
+                        </span>
+                      )}
+                    </div>
+                    {selectedDay.record && (
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-gray-600">
+                        <span>In: <strong className="font-mono text-gray-900">{fmtTime(selectedDay.record.checkIn)}</strong></span>
+                        <span>Out: <strong className="font-mono text-gray-900">{fmtTime(selectedDay.record.checkOut)}</strong></span>
+                        <span>Hours: <strong className="text-indigo-600">{selectedDay.record.totalHours ? `${selectedDay.record.totalHours}h` : "--"}</strong></span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* SEARCH */}
             <div className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-3.5 sm:p-5 shadow-sm">
               <div className="relative">
