@@ -1,6 +1,13 @@
 const Attendance = require('../models/Attendance');
-const { todayStr, toDateStr, isLateCheckIn, isSundayDateStr } = require('../utils/dateHelpers');
+const WorkingHours = require('../models/WorkingHours');
+const { todayStr, toDateStr, isLateCheckIn, getLateCutoffMinutes, isSundayDateStr } = require('../utils/dateHelpers');
 const { ensureSundayLeaveForEmployee, ensureSundayLeaveForAllEmployees } = require('../utils/sundayLeave');
+
+const resolveRecordLate = (r, cutoffMinutes) => {
+  if (r.status === 'absent' || r.status === 'on_leave') return false;
+  if (r.statusOverridden) return Boolean(r.isLate);
+  return r.checkIn ? isLateCheckIn(r.checkIn, cutoffMinutes) : Boolean(r.isLate);
+};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getTodayRecord = async (employeeId) => {
@@ -33,7 +40,9 @@ exports.checkIn = async (req, res) => {
     }
 
     const now = new Date();
-    const isLate = isLateCheckIn(now);
+    const config = await WorkingHours.findOne().lean().catch(() => null);
+    const cutoffMinutes = getLateCutoffMinutes(config);
+    const isLate = isLateCheckIn(now, cutoffMinutes);
 
     if (record) {
       record.checkIn = now;
@@ -187,12 +196,21 @@ exports.getMyAttendance = async (req, res) => {
       await ensureSundayLeaveForEmployee(req.user._id, req.user.employeeId, startDate, endDate);
     }
 
-    const records = await Attendance.find({
-      employee: req.user._id,
-      date: { $gte: startDate, $lte: endDate },
-    }).sort({ date: 1 });
+    const [records, config] = await Promise.all([
+      Attendance.find({
+        employee: req.user._id,
+        date: { $gte: startDate, $lte: endDate },
+      }).sort({ date: 1 }).lean(),
+      WorkingHours.findOne().lean().catch(() => null),
+    ]);
+    const cutoffMinutes = getLateCutoffMinutes(config);
+    const normalized = records.map((r) => ({
+      ...r,
+      isLate: resolveRecordLate(r, cutoffMinutes),
+      lateCutoffMinutes: cutoffMinutes,
+    }));
 
-    res.json({ records, startDate, endDate });
+    res.json({ records: normalized, startDate, endDate });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }
@@ -220,17 +238,28 @@ exports.getAllAttendance = async (req, res) => {
 
     await ensureSundayLeaveForAllEmployees(rangeStart, rangeEnd);
 
-    const records = await Attendance.find(filter)
-      .populate('employee', 'name employeeId department designation avatar role status')
-      .sort({ checkIn: -1 });
+    const [records, config] = await Promise.all([
+      Attendance.find(filter)
+        .populate('employee', 'name employeeId department designation avatar role status')
+        .sort({ checkIn: -1 })
+        .lean(),
+      WorkingHours.findOne().lean().catch(() => null),
+    ]);
+    const cutoffMinutes = getLateCutoffMinutes(config);
 
     // Strictly filter out admins/superadmins — attendance is only for employees
-    const filtered = records.filter((r) => {
-      if (!r.employee) return false;
-      if (r.employee.role === 'admin' || r.employee.role === 'superadmin') return false;
-      if (department && r.employee.department !== department) return false;
-      return true;
-    });
+    const filtered = records
+      .filter((r) => {
+        if (!r.employee) return false;
+        if (r.employee.role === 'admin' || r.employee.role === 'superadmin') return false;
+        if (department && r.employee.department !== department) return false;
+        return true;
+      })
+      .map((r) => ({
+        ...r,
+        isLate: resolveRecordLate(r, cutoffMinutes),
+        lateCutoffMinutes: cutoffMinutes,
+      }));
 
     res.json(filtered);
   } catch (err) {
@@ -263,16 +292,16 @@ exports.getReport = async (req, res) => {
       await ensureSundayLeaveForAllEmployees(startDate, endDate);
     }
 
-    const records = await Attendance.find(filter).sort({ date: 1 });
+    const [records, config] = await Promise.all([
+      Attendance.find(filter).sort({ date: 1 }).lean(),
+      WorkingHours.findOne().lean().catch(() => null),
+    ]);
+    const cutoffMinutes = getLateCutoffMinutes(config);
 
     const present  = records.filter((r) => r.checkIn && r.status !== 'absent' && r.status !== 'on_leave').length;
     const absent   = records.filter((r) => r.status === 'absent' || (!r.checkIn && r.status !== 'on_leave')).length;
     const onLeave  = records.filter((r) => r.status === 'on_leave').length;
-    const late     = records.filter((r) => {
-      if (r.status === 'absent' || r.status === 'on_leave') return false;
-      if (r.statusOverridden) return Boolean(r.isLate);
-      return r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
-    }).length;
+    const late     = records.filter((r) => resolveRecordLate(r, cutoffMinutes)).length;
     const totalHrs = records.reduce((s, r) => s + r.totalHours, 0);
 
     res.json({

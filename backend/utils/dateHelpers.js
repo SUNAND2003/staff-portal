@@ -97,16 +97,34 @@ const getSundaysInRange = (startDateStr, endDateStr, maxDateStr = todayStr()) =>
 };
 
 /**
- * Returns true if the check-in timestamp is after 10:00 AM IST (10:01 AM onwards).
+ * Compute late cutoff in minutes from midnight (IST) from WorkingHours config.
+ * Honors admin-configured punchInTime + lateThresholdMinutes when customized;
+ * falls back to 10:00 AM IST (600 mins) when using the untouched 09:00 + 15m defaults.
+ */
+const getLateCutoffMinutes = (config = null) => {
+  if (config && config.punchInTime) {
+    const threshold = Number(config.lateThresholdMinutes ?? 15);
+    const isUntouchedDefault = config.punchInTime === '09:00' && threshold === 15;
+    if (!isUntouchedDefault) {
+      const [h, m] = String(config.punchInTime).split(':').map(Number);
+      if (!Number.isNaN(h) && !Number.isNaN(m)) {
+        return h * 60 + m + (Number.isNaN(threshold) ? 0 : threshold);
+      }
+    }
+  }
+  return 10 * 60; // 10:00 AM IST
+};
+
+/**
+ * Returns true if the check-in timestamp is after the late cutoff (default 10:00 AM IST).
  * Uses fixed UTC+05:30 offset so server timezone/locale never affects IST calculation.
  */
-const isLateCheckIn = (date = new Date()) => {
+const isLateCheckIn = (date = new Date(), cutoffMinutes = 10 * 60) => {
   const d = new Date(date);
   if (Number.isNaN(d.getTime())) return false;
   const ist = new Date(d.getTime() + 330 * 60 * 1000);
-  const hours = ist.getUTCHours();
-  const minutes = ist.getUTCMinutes();
-  return hours > 10 || (hours === 10 && minutes > 0);
+  const totalMinutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return totalMinutes > cutoffMinutes;
 };
 
 module.exports = {
@@ -117,5 +135,6 @@ module.exports = {
   getWeekRange,
   isSundayDateStr,
   getSundaysInRange,
+  getLateCutoffMinutes,
   isLateCheckIn,
 };

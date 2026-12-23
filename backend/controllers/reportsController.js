@@ -3,16 +3,17 @@ const Leave      = require('../models/Leave');
 const Task       = require('../models/Task');
 const WorkLog    = require('../models/WorkLog');
 const User       = require('../models/User');
-const { getDatesInMonth, getWeekRange, toDateStr, isLateCheckIn } = require('../utils/dateHelpers');
+const WorkingHours = require('../models/WorkingHours');
+const { getDatesInMonth, getWeekRange, toDateStr, isLateCheckIn, getLateCutoffMinutes } = require('../utils/dateHelpers');
 const { ensureSundayLeaveForEmployee, ensureSundayLeaveForAllEmployees } = require('../utils/sundayLeave');
 
 const isRecordPresent = (r) =>
   Boolean(r.checkIn) && r.status !== 'absent' && r.status !== 'on_leave';
 
-const isRecordLate = (r) => {
+const isRecordLate = (r, cutoffMinutes = 10 * 60) => {
   if (r.status === 'absent' || r.status === 'on_leave') return false;
   if (r.statusOverridden) return Boolean(r.isLate);
-  return r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
+  return r.checkIn ? isLateCheckIn(r.checkIn, cutoffMinutes) : Boolean(r.isLate);
 };
 
 // ─── GET /api/reports  ────────────────────────────────────────────────────────
@@ -34,11 +35,12 @@ exports.getReport = async (req, res) => {
       startDate = from;
       endDate   = to;
     } else {
-      // Default: current month
-      const m = now.getMonth() + 1;
-      const y = now.getFullYear();
-      startDate = `${y}-${String(m).padStart(2,'0')}-01`;
-      endDate   = `${y}-${String(m).padStart(2,'0')}-${new Date(y, m, 0).getDate()}`;
+      // Default: current month in IST
+      const [yStr, mStr] = toDateStr(now).split('-');
+      const m = parseInt(mStr, 10);
+      const y = parseInt(yStr, 10);
+      startDate = `${y}-${String(m).padStart(2, '0')}-01`;
+      endDate   = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
     }
 
     const empFilter = {};
@@ -54,8 +56,8 @@ exports.getReport = async (req, res) => {
 
     const attendanceFilter = { ...empFilter, date: { $gte: startDate, $lte: endDate } };
 
-    const [attendance, leaves, tasks, workLogs] = await Promise.all([
-      Attendance.find(attendanceFilter).sort({ date: 1 }),
+    const [attendance, leaves, tasks, workLogs, config] = await Promise.all([
+      Attendance.find(attendanceFilter).sort({ date: 1 }).lean(),
       Leave.find({
         ...(empFilter.employee ? { employee: empFilter.employee } : {}),
         status: { $in: ['approved', 'pending'] },
@@ -65,14 +67,19 @@ exports.getReport = async (req, res) => {
       Task.find(req.user.role === 'employee' ? { assignedTo: req.user._id } : empFilter.employee ? { assignedTo: empFilter.employee } : {})
           .select('status priority completedAt dueDate'),
       WorkLog.find(attendanceFilter).sort({ date: 1 }),
+      WorkingHours.findOne().lean().catch(() => null),
     ]);
+    const cutoffMinutes = getLateCutoffMinutes(config);
 
     // ── Attendance stats ──
     const presentDays = attendance.filter(isRecordPresent).length;
+    const onLeaveAttendanceDays = attendance.filter((r) => r.status === 'on_leave').length;
     const absentDays  = attendance.filter((r) => r.status === 'absent' || (!r.checkIn && r.status !== 'on_leave')).length;
-    const lateDays    = attendance.filter(isRecordLate).length;
+    const lateDays    = attendance.filter((r) => isRecordLate(r, cutoffMinutes)).length;
     const totalHours  = attendance.reduce((s, r) => s + (r.totalHours || 0), 0);
     const totalBreak  = attendance.reduce((s, r) => s + (r.breakSeconds || 0), 0) / 3600;
+    const workingDays = Math.max(0, attendance.length - onLeaveAttendanceDays);
+    const leaveRequestDays = leaves.reduce((s, l) => s + l.days, 0);
 
     // ── Task stats ──
     const taskStats = {
@@ -101,19 +108,23 @@ exports.getReport = async (req, res) => {
 
     // ── Monthly chart data ──
     const monthlyData = attendance.map((r) => {
+      const late = isRecordLate(r, cutoffMinutes);
       let status;
       if (r.status === 'on_leave') status = 'on_leave';
       else if (r.status === 'absent' || !r.checkIn) status = 'absent';
       else if (r.status === 'on_break') status = 'on_break';
-      else status = isRecordLate(r) ? 'late' : 'present';
+      else status = late ? 'late' : 'present';
 
       return {
         date:   parseInt(r.date.split('-')[2]),
+        fullDate: r.date,
         hours:  Math.round((r.totalHours || 0) * 10) / 10,
         status,
         checkIn: r.checkIn || null,
+        checkOut: r.checkOut || null,
         rawStatus: r.status,
-        isLate: Boolean(r.isLate),
+        isLate: late,
+        lateCutoffMinutes: cutoffMinutes,
         statusOverridden: Boolean(r.statusOverridden),
       };
     });
@@ -121,14 +132,16 @@ exports.getReport = async (req, res) => {
     res.json({
       filter, startDate, endDate,
       totalDays:         attendance.length,
+      workingDays,
       presentDays,
       absentDays,
       lateDays,
       totalHours:        Math.round(totalHours * 10) / 10,
       avgHours:          presentDays > 0 ? Math.round((totalHours / presentDays) * 10) / 10 : 0,
       totalBreak:        Math.round(totalBreak * 10) / 10,
-      attendancePercent: attendance.length > 0 ? Math.round((presentDays / attendance.length) * 100) : 0,
-      leaveDays:         leaves.reduce((s, l) => s + l.days, 0),
+      attendancePercent: workingDays > 0 ? Math.min(100, Math.round((presentDays / workingDays) * 100)) : 0,
+      leaveDays:         Math.max(leaveRequestDays, onLeaveAttendanceDays),
+      lateCutoffMinutes: cutoffMinutes,
       taskStats,
       weeklyData,
       monthlyData,
@@ -145,12 +158,22 @@ exports.getAdminReport = async (req, res) => {
     const today = toDateStr(new Date());
     await ensureSundayLeaveForAllEmployees(today, today);
 
-    const [totalEmployees, todayAttendance, pendingLeaves, openTasks] = await Promise.all([
+    const [totalEmployees, rawTodayAttendance, pendingLeaves, openTasks, config] = await Promise.all([
       User.countDocuments({ role: { $nin: ['admin', 'superadmin'] }, status: 'active' }),
-      Attendance.find({ date: today }).populate('employee', 'name department'),
+      Attendance.find({ date: today }).populate('employee', 'name department role').lean(),
       Leave.countDocuments({ status: 'pending' }),
       Task.countDocuments({ status: { $in: ['pending', 'in_progress', 'in-progress', 'on_hold', 'on-hold', 'hold'] } }),
+      WorkingHours.findOne().lean().catch(() => null),
     ]);
+    const cutoffMinutes = getLateCutoffMinutes(config);
+
+    const todayAttendance = rawTodayAttendance
+      .filter((a) => a.employee && a.employee.role !== 'admin' && a.employee.role !== 'superadmin')
+      .map((a) => ({
+        ...a,
+        isLate: isRecordLate(a, cutoffMinutes),
+        lateCutoffMinutes: cutoffMinutes,
+      }));
 
     const present  = todayAttendance.filter(isRecordPresent).length;
     const onBreak  = todayAttendance.filter((a) => a.status === 'on_break').length;
@@ -164,6 +187,7 @@ exports.getAdminReport = async (req, res) => {
       todayOnBreak:  onBreak,
       pendingLeaves,
       openTasks,
+      lateCutoffMinutes: cutoffMinutes,
       todayAttendance,
     });
   } catch (err) {

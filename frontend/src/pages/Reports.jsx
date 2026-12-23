@@ -44,13 +44,8 @@ const fmtTime = (iso) =>
 const initials = (name = "") =>
   name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2);
 
-const localTodayStr = () => {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-};
+const localTodayStr = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const toLocalDay = (iso) => {
   if (!iso) return null;
@@ -491,7 +486,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-slate-50">
-                  {["Day", "Hours Worked", "Status"].map((h) => (
+                  {["Day", "Check In", "Hours Worked", "Status"].map((h) => (
                     <th key={h} className="px-3.5 sm:px-5 py-3 sm:py-4 text-left text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400">{h}</th>
                   ))}
                 </tr>
@@ -503,12 +498,15 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                   else if (d.rawStatus === "absent") rowStatus = "absent";
                   else if (d.rawStatus === "on_break") rowStatus = "on_break";
                   else if (d.checkIn) {
-                    const late = d.statusOverridden ? Boolean(d.isLate) : isLateCheckIn(d.checkIn);
+                    const late = (typeof d.lateCutoffMinutes === "number" || d.statusOverridden)
+                      ? Boolean(d.isLate)
+                      : isLateCheckIn(d.checkIn);
                     rowStatus = late ? "late" : "present";
                   }
                   return (
                     <tr key={i} className="transition-all hover:bg-slate-50">
                       <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
+                      <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-600 whitespace-nowrap">{fmtTime(d.checkIn)}</td>
                       <td className="px-3.5 sm:px-5 py-3">
                         <div className="flex items-center gap-2">
                           <div className="h-1.5 w-16 sm:w-24 rounded-full bg-gray-100">
@@ -635,7 +633,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
     const exportDate = new Date().toLocaleDateString("en-IN");
     const headers = ["Date","Employee ID","Name","Department","Check In","Check Out","Hours","Status"];
     const rows = filtered.map((r) =>
-      [`"${r.date || ""}"`,`"${r.id}"`,`"${r.name}"`,`"${r.department}"`,`"${r.checkIn}"`,`"${r.checkOut}"`,`"${r.hours}"`,`"${r.status}"`].join(",")
+      [`"${r.date || (typeof r.rawDate === "string" ? r.rawDate.slice(0, 10) : "")}"`,`"${r.id}"`,`"${r.name}"`,`"${r.department}"`,`"${r.checkIn}"`,`"${r.checkOut}"`,`"${r.hours}"`,`"${r.status}"`].join(",")
     );
     const csv = [`Export Date: ${exportDate}`, `Filter: ${filterType}`, headers.map(h=>`"${h}"`).join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -759,21 +757,36 @@ function AdminReportView({ filterType, startDate, endDate }) {
                 const empName = item.employee?.name       || item.employeeName || "—";
                 const empDept = item.employee?.department || item.department   || "—";
                 const empId   = item.employeeId                                || "—";
-                const late    = item.statusOverridden ? Boolean(item.isLate) : isLateCheckIn(item.checkIn);
+                const late    = (item.status === "absent" || item.status === "on_leave")
+                  ? false
+                  : (typeof item.lateCutoffMinutes === "number" || item.statusOverridden)
+                    ? Boolean(item.isLate)
+                    : isLateCheckIn(item.checkIn);
                 const statusKey = item.status === "working" && late ? "late" : item.status;
                 const badge   = STATUS_BADGE[statusKey] || STATUS_BADGE.absent;
                 return (
                   <div key={item._id || i} className="flex items-center gap-3 px-4 py-3.5 sm:px-6 sm:py-4 transition-all hover:bg-slate-50">
                     <div className="relative shrink-0">
                       <Avatar name={empName} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${item.status === "on_break" ? "bg-amber-400" : item.checkOut ? "bg-slate-400" : "bg-emerald-500"}`} />
+                      <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
+                        item.status === "on_break" ? "bg-amber-400" :
+                        item.status === "absent"   ? "bg-red-500"   :
+                        item.status === "on_leave" ? "bg-purple-500":
+                        item.checkOut              ? "bg-slate-400" :
+                        "bg-emerald-500"
+                      }`} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-gray-900">{empName}</p>
                       <p className="truncate text-xs text-gray-400">{empDept} · {empId}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className={`rounded-xl px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>{badge.label}</span>
+                      <div className="flex items-center justify-end gap-1">
+                        <span className={`rounded-xl px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>{badge.label}</span>
+                        {item.status === "checked_out" && late && (
+                          <span className="rounded-xl px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700">Late</span>
+                        )}
+                      </div>
                       <p className="mt-1 text-xs font-bold text-gray-900">{fmtTime(item.checkIn)}</p>
                       {item.checkOut && <p className="text-[10px] text-gray-400">out {fmtTime(item.checkOut)}</p>}
                     </div>

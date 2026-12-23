@@ -2,7 +2,7 @@ const Punch = require('../models/Punch');
 const Attendance = require('../models/Attendance');
 const WorkingHours = require('../models/WorkingHours');
 const User = require('../models/User');
-const { todayStr, isLateCheckIn, isSundayDateStr } = require('../utils/dateHelpers');
+const { todayStr, isLateCheckIn, getLateCutoffMinutes, isSundayDateStr } = require('../utils/dateHelpers');
 const { getClientIp, isIpAllowed, getEffectiveNetworkConfig } = require('../middleware/verifyCompanyNetwork');
 
 // ─── GET /api/attendance/network-status ─────────────────────────────────────────
@@ -179,7 +179,8 @@ exports.recordPunch = async (req, res) => {
         date: today,
       });
 
-      const isLate = isLateCheckIn(now);
+      const cutoffMinutes = getLateCutoffMinutes(config);
+      const isLate = isLateCheckIn(now, cutoffMinutes);
 
       if (!newAttendance) {
         newAttendance = new Attendance({

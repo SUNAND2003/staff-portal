@@ -117,14 +117,13 @@ export const getCompletedHours = (r, nowTime = new Date()) => {
 //
 // Attendance schema stores employeeId as a denormalized String at top level.
 // employee.name / employee.department only exist when populate('employee') is used.
-export const isLateCheckIn = (checkIn) => {
+export const isLateCheckIn = (checkIn, cutoffMinutes = 10 * 60) => {
   if (!checkIn || checkIn === "—") return false;
   const d = new Date(checkIn);
   if (Number.isNaN(d.getTime())) return false;
   const ist = new Date(d.getTime() + 330 * 60 * 1000);
-  const hours = ist.getUTCHours();
-  const minutes = ist.getUTCMinutes();
-  return hours > 10 || (hours === 10 && minutes > 0);
+  const totalMinutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return totalMinutes > cutoffMinutes;
 };
 
 export const mapAttendanceRecord = (r) => {
@@ -136,13 +135,15 @@ export const mapAttendanceRecord = (r) => {
   const empId      = r.employeeId      || empObj.employeeId               || "—";
   const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
-  // Respect manual admin overrides; otherwise derive late strictly from check-in after 10:00 AM IST
+  // Respect backend-normalized late status (WorkingHours + manual overrides); fallback to 10:00 AM IST
   let displayStatus = STATUS_MAP[r.status] || "Absent";
   let late = false;
   if (displayStatus !== "Absent" && displayStatus !== "On Leave") {
-    late = r.statusOverridden
-      ? Boolean(r.isLate)
-      : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
+    if (typeof r.lateCutoffMinutes === "number" || r.statusOverridden) {
+      late = Boolean(r.isLate);
+    } else {
+      late = r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
+    }
   }
   if (late && displayStatus === "Present") displayStatus = "Late";
 

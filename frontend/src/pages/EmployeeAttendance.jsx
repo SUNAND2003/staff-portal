@@ -68,10 +68,14 @@ useEffect(() => {
         } else if (r.status === "absent") {
           displayStatus = "Absent";
         } else if (r.status === "on_break") {
-          late = r.statusOverridden ? Boolean(r.isLate) : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
+          late = (typeof r.lateCutoffMinutes === "number" || r.statusOverridden)
+            ? Boolean(r.isLate)
+            : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
           displayStatus = "On Break";
         } else if (r.status === "working" || r.status === "checked_out") {
-          late = r.statusOverridden ? Boolean(r.isLate) : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
+          late = (typeof r.lateCutoffMinutes === "number" || r.statusOverridden)
+            ? Boolean(r.isLate)
+            : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
           displayStatus = late ? "Late" : "Present";
         }
         return {
