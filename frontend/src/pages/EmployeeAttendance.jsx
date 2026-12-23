@@ -3,7 +3,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, punchAPI } from "../services/api";
 import { isLateCheckIn } from "../utils/adminData";
-import { downloadCsv } from "../utils/helpers";
+import { downloadCsv, isSundayDate } from "../utils/helpers";
 import { Search, Download, Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 
 const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "--";
@@ -621,12 +621,17 @@ const loadPunchHistory = async () => {
                     No attendance records found for this month
                   </div>
                 ) : (
-                  filtered.map((record) => (
+                  filtered.map((record) => {
+                    const isSundayLeave = record.status === "On Leave" && isSundayDate(record.date);
+                    const badgeStyle = isSundayLeave
+                      ? "bg-red-100 text-red-700 border-red-200"
+                      : STATUS_STYLE[record.status];
+                    return (
                     <div key={record._id || record.date} className="p-3.5 sm:p-4 space-y-2 bg-white">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold text-gray-900">{fmtDate(record.date)}</span>
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold border ${STATUS_STYLE[record.status]}`}>
-                          {record.status}
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold border ${badgeStyle}`}>
+                          {isSundayLeave ? "Sunday Leave" : record.status}
                         </span>
                       </div>
                       <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-xs">
@@ -644,7 +649,8 @@ const loadPunchHistory = async () => {
                         </div>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -669,17 +675,25 @@ const loadPunchHistory = async () => {
                     ) : filtered.length === 0 ? (
                       <tr><td colSpan={5} className="py-12 text-center text-sm text-gray-400">No attendance records found for this month</td></tr>
                     ) : (
-                      filtered.map((record) => (
+                      filtered.map((record) => {
+                        const isSundayLeave = record.status === "On Leave" && isSundayDate(record.date);
+                        const badgeStyle = isSundayLeave
+                          ? "bg-red-100 text-red-700 border-red-200"
+                          : STATUS_STYLE[record.status];
+                        return (
                         <tr key={record._id || record.date} className="transition-all hover:bg-slate-50">
                           <td className="px-5 py-4"><span className="text-sm font-semibold text-gray-900">{fmtDate(record.date)}</span></td>
                           <td className="px-5 py-4"><span className="font-mono text-xs text-gray-600">{fmtTime(record.checkIn)}</span></td>
                           <td className="px-5 py-4"><span className="font-mono text-xs text-gray-600">{fmtTime(record.checkOut)}</span></td>
                           <td className="px-5 py-4"><span className="text-sm font-semibold text-gray-900">{record.totalHours ? `${record.totalHours}h` : "--"}</span></td>
                           <td className="px-5 py-4">
-                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold border ${STATUS_STYLE[record.status]}`}>{record.status}</span>
+                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold border ${badgeStyle}`}>
+                              {isSundayLeave ? "Sunday Leave" : record.status}
+                            </span>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

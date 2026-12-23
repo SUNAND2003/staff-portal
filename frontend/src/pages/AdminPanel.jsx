@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
 import { punchAPI } from "../services/api";
-import { getAvatarUrl } from "../utils/helpers";
+import { getAvatarUrl, isSundayDate } from "../utils/helpers";
 import {
   getAttendanceReport, getLeaveRequests,
   approveLeaveRequest, rejectLeaveRequest,
@@ -335,7 +335,8 @@ export default function AdminPanel() {
                 <div className="py-16 text-center text-sm text-gray-400">No attendance records found.</div>
               ) : (
                 filtered.map((r, i) => {
-                  const st = STATUS_STYLE[r.status] || STATUS_STYLE["Absent"];
+                  const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                  const st = isSundayLeave ? STATUS_STYLE["Absent"] : (STATUS_STYLE[r.status] || STATUS_STYLE["Absent"]);
                   const info = getCompletedHours(r, now);
                   return (
                     <div key={r.id || i} className="p-3.5 sm:p-4 space-y-2.5 sm:space-y-3 bg-white">
@@ -387,7 +388,7 @@ export default function AdminPanel() {
                         <span className="text-xs text-gray-400 font-medium">Status</span>
                         <div className="flex items-center gap-1.5">
                           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${st.bg} ${st.text} ${st.border}`}>
-                            <span className={`h-2 w-2 rounded-full ${st.dot}`} />{r.status}
+                            <span className={`h-2 w-2 rounded-full ${st.dot}`} />{isSundayLeave ? "Sunday Leave" : r.status}
                           </span>
                           {r.isLate && r.status !== "Late" && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
@@ -418,7 +419,8 @@ export default function AdminPanel() {
                   ) : filtered.length === 0 ? (
                     <tr><td colSpan={6} className="py-16 text-center text-sm text-gray-400">No attendance records found.</td></tr>
                   ) : filtered.map((r, i) => {
-                    const st = STATUS_STYLE[r.status] || STATUS_STYLE["Absent"];
+                    const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                    const st = isSundayLeave ? STATUS_STYLE["Absent"] : (STATUS_STYLE[r.status] || STATUS_STYLE["Absent"]);
                     const info = getCompletedHours(r, now);
                     return (
                       <tr key={r.id || i} className="transition-all hover:bg-slate-50">
@@ -470,7 +472,7 @@ export default function AdminPanel() {
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-1.5">
                             <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${st.bg} ${st.text} ${st.border}`}>
-                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />{r.status}
+                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />{isSundayLeave ? "Sunday Leave" : r.status}
                             </span>
                             {r.isLate && r.status !== "Late" && (
                               <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">

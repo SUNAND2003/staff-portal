@@ -5,7 +5,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, reportsAPI } from "../services/api";
 import { mapAttendanceRecord, isLateCheckIn } from "../utils/adminData";
-import { downloadCsv } from "../utils/helpers";
+import { downloadCsv, isSundayDate } from "../utils/helpers";
 import {
   Search, Activity, Users, Clock3, Download,
   Radio, ChevronDown, UserCheck, Coffee,
@@ -590,6 +590,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
               <tbody className="divide-y divide-gray-50">
                 {report.monthlyData.map((d, i) => {
                   const rowStatus = d.status || "absent";
+                  const isSundayLeave = rowStatus === "on_leave" && isSundayDate(d.fullDate);
                   return (
                     <tr key={i} className="transition-all hover:bg-slate-50">
                       <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
@@ -608,12 +609,13 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                       </td>
                       <td className="px-3.5 sm:px-5 py-3">
                         <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize ${
+                          isSundayLeave             ? "bg-red-100 text-red-700"         :
                           rowStatus === "present"   ? "bg-emerald-100 text-emerald-700" :
                           rowStatus === "late"      ? "bg-amber-100 text-amber-700"     :
                           rowStatus === "on_break"  ? "bg-yellow-100 text-yellow-700"   :
                           rowStatus === "on_leave"  ? "bg-blue-100 text-blue-700"       :
                           "bg-slate-100 text-slate-500"
-                        }`}>{rowStatus === "on_leave" ? "On Leave" : rowStatus === "on_break" ? "On Break" : rowStatus}</span>
+                        }`}>{isSundayLeave ? "Sunday Leave" : rowStatus === "on_leave" ? "On Leave" : rowStatus === "on_break" ? "On Break" : rowStatus}</span>
                       </td>
                     </tr>
                   );
@@ -942,21 +944,27 @@ function AdminReportView({ filterType, startDate, endDate }) {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-400">Status</span>
-                  {r._raw?._id ? (
-                    <select
-                      value={r.status}
-                      onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
-                      className={`rounded-xl border px-2.5 py-1 text-xs font-bold outline-none cursor-pointer ${TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500 border-gray-200"}`}
-                    >
-                      <option value="Present" className="bg-white text-gray-800">Present</option>
-                      <option value="Late" className="bg-white text-gray-800">Late</option>
-                      <option value="On Break" className="bg-white text-gray-800">On Break</option>
-                      <option value="On Leave" className="bg-white text-gray-800">On Leave</option>
-                      <option value="Absent" className="bg-white text-gray-800">Absent</option>
-                    </select>
-                  ) : (
-                    <span className={`rounded-xl px-2.5 py-0.5 text-xs font-bold ${TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500"}`}>{r.status}</span>
-                  )}
+                  {(() => {
+                    const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                    const statusCls = isSundayLeave
+                      ? "bg-red-100 text-red-700 border-red-200"
+                      : (TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500 border-gray-200");
+                    return r._raw?._id ? (
+                      <select
+                        value={r.status}
+                        onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
+                        className={`rounded-xl border px-2.5 py-1 text-xs font-bold outline-none cursor-pointer ${statusCls}`}
+                      >
+                        <option value="Present" className="bg-white text-gray-800">Present</option>
+                        <option value="Late" className="bg-white text-gray-800">Late</option>
+                        <option value="On Break" className="bg-white text-gray-800">On Break</option>
+                        <option value="On Leave" className="bg-white text-gray-800">{isSundayLeave ? "Sunday Leave" : "On Leave"}</option>
+                        <option value="Absent" className="bg-white text-gray-800">Absent</option>
+                      </select>
+                    ) : (
+                      <span className={`rounded-xl px-2.5 py-0.5 text-xs font-bold ${statusCls}`}>{isSundayLeave ? "Sunday Leave" : r.status}</span>
+                    );
+                  })()}
                 </div>
               </div>
             ))
@@ -987,21 +995,27 @@ function AdminReportView({ filterType, startDate, endDate }) {
                     <td className="px-5 py-4 font-semibold text-gray-700">{r.checkOut}</td>
                     <td className="px-5 py-4"><span className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-bold text-gray-700">{r.hours}</span></td>
                     <td className="px-5 py-4">
-                      {r._raw?._id ? (
-                        <select
-                          value={r.status}
-                          onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
-                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer transition-all ${TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500 border-gray-200"}`}
-                        >
-                          <option value="Present" className="bg-white text-gray-800">Present</option>
-                          <option value="Late" className="bg-white text-gray-800">Late</option>
-                          <option value="On Break" className="bg-white text-gray-800">On Break</option>
-                          <option value="On Leave" className="bg-white text-gray-800">On Leave</option>
-                          <option value="Absent" className="bg-white text-gray-800">Absent</option>
-                        </select>
-                      ) : (
-                        <span className={`rounded-xl px-3 py-1 text-xs font-bold ${TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500"}`}>{r.status}</span>
-                      )}
+                      {(() => {
+                        const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                        const statusCls = isSundayLeave
+                          ? "bg-red-100 text-red-700 border-red-200"
+                          : (TABLE_STATUS_STYLE[r.status] || "bg-slate-100 text-slate-500 border-gray-200");
+                        return r._raw?._id ? (
+                          <select
+                            value={r.status}
+                            onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
+                            className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer transition-all ${statusCls}`}
+                          >
+                            <option value="Present" className="bg-white text-gray-800">Present</option>
+                            <option value="Late" className="bg-white text-gray-800">Late</option>
+                            <option value="On Break" className="bg-white text-gray-800">On Break</option>
+                            <option value="On Leave" className="bg-white text-gray-800">{isSundayLeave ? "Sunday Leave" : "On Leave"}</option>
+                            <option value="Absent" className="bg-white text-gray-800">Absent</option>
+                          </select>
+                        ) : (
+                          <span className={`rounded-xl px-3 py-1 text-xs font-bold ${statusCls}`}>{isSundayLeave ? "Sunday Leave" : r.status}</span>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))

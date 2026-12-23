@@ -196,3 +196,18 @@ export const downloadCsv = (rows, filename) => {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 };
+
+/**
+ * Returns true if a date string ("YYYY-MM-DD") or Date falls on a Sunday (IST).
+ */
+export const isSundayDate = (dateVal) => {
+  if (!dateVal) return false;
+  if (typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateVal)) {
+    const d = new Date(`${dateVal.slice(0, 10)}T12:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.getUTCDay() === 0;
+  }
+  const d = new Date(dateVal);
+  if (Number.isNaN(d.getTime())) return false;
+  const ist = new Date(d.getTime() + 330 * 60 * 1000);
+  return ist.getUTCDay() === 0;
+};

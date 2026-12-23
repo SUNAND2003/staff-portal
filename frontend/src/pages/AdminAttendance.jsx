@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
-import { getAvatarUrl, downloadCsv } from "../utils/helpers";
+import { getAvatarUrl, downloadCsv, isSundayDate } from "../utils/helpers";
 import { mapAttendanceRecord, getCompletedHours } from "../utils/adminData";
 import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock, ChevronDown } from "lucide-react";
 import { attendanceAPI, punchAPI, employeeAPI } from "../services/api";
@@ -480,21 +480,27 @@ useEffect(() => {
 
                         <div className="flex items-center justify-between pt-1">
                           <span className="text-xs text-gray-400 font-medium">Status</span>
-                          {r._raw?._id ? (
-                            <select
-                              value={r.status}
-                              onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
-                              className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer ${STATUS_STYLE[r.status] || STATUS_STYLE.Absent}`}
-                            >
-                              <option value="Present" className="bg-white text-gray-800">Present</option>
-                              <option value="Late" className="bg-white text-gray-800">Late</option>
-                              <option value="On Break" className="bg-white text-gray-800">On Break</option>
-                              <option value="On Leave" className="bg-white text-gray-800">On Leave</option>
-                              <option value="Absent" className="bg-white text-gray-800">Absent</option>
-                            </select>
-                          ) : (
-                            <span className={`rounded-xl px-3 py-1 text-xs font-bold ${STATUS_STYLE[r.status] || STATUS_STYLE.Absent}`}>{r.status}</span>
-                          )}
+                          {(() => {
+                            const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                            const statusCls = isSundayLeave
+                              ? "bg-red-100 text-red-700 border border-red-200"
+                              : (STATUS_STYLE[r.status] || STATUS_STYLE.Absent);
+                            return r._raw?._id ? (
+                              <select
+                                value={r.status}
+                                onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
+                                className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer ${statusCls}`}
+                              >
+                                <option value="Present" className="bg-white text-gray-800">Present</option>
+                                <option value="Late" className="bg-white text-gray-800">Late</option>
+                                <option value="On Break" className="bg-white text-gray-800">On Break</option>
+                                <option value="On Leave" className="bg-white text-gray-800">{isSundayLeave ? "Sunday Leave" : "On Leave"}</option>
+                                <option value="Absent" className="bg-white text-gray-800">Absent</option>
+                              </select>
+                            ) : (
+                              <span className={`rounded-xl px-3 py-1 text-xs font-bold ${statusCls}`}>{isSundayLeave ? "Sunday Leave" : r.status}</span>
+                            );
+                          })()}
                         </div>
                       </div>
                     ))}
@@ -585,21 +591,27 @@ useEffect(() => {
                               })()}
                             </td>
                             <td className="px-5 py-4">
-                              {r._raw?._id ? (
-                                <select
-                                  value={r.status}
-                                  onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
-                                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer transition-all ${STATUS_STYLE[r.status] || STATUS_STYLE.Absent}`}
-                                >
-                                  <option value="Present" className="bg-white text-gray-800">Present</option>
-                                  <option value="Late" className="bg-white text-gray-800">Late</option>
-                                  <option value="On Break" className="bg-white text-gray-800">On Break</option>
-                                  <option value="On Leave" className="bg-white text-gray-800">On Leave</option>
-                                  <option value="Absent" className="bg-white text-gray-800">Absent</option>
-                                </select>
-                              ) : (
-                                <span className={`rounded-xl px-3 py-1 text-xs font-bold ${STATUS_STYLE[r.status] || STATUS_STYLE.Absent}`}>{r.status}</span>
-                              )}
+                              {(() => {
+                                const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);
+                                const statusCls = isSundayLeave
+                                  ? "bg-red-100 text-red-700 border border-red-200"
+                                  : (STATUS_STYLE[r.status] || STATUS_STYLE.Absent);
+                                return r._raw?._id ? (
+                                  <select
+                                    value={r.status}
+                                    onChange={(e) => handleStatusChange(r._raw._id, e.target.value)}
+                                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer transition-all ${statusCls}`}
+                                  >
+                                    <option value="Present" className="bg-white text-gray-800">Present</option>
+                                    <option value="Late" className="bg-white text-gray-800">Late</option>
+                                    <option value="On Break" className="bg-white text-gray-800">On Break</option>
+                                    <option value="On Leave" className="bg-white text-gray-800">{isSundayLeave ? "Sunday Leave" : "On Leave"}</option>
+                                    <option value="Absent" className="bg-white text-gray-800">Absent</option>
+                                  </select>
+                                ) : (
+                                  <span className={`rounded-xl px-3 py-1 text-xs font-bold ${statusCls}`}>{isSundayLeave ? "Sunday Leave" : r.status}</span>
+                                );
+                              })()}
                             </td>
                           </tr>
                         ))}
