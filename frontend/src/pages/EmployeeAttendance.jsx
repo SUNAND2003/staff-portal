@@ -3,7 +3,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
 import { attendanceAPI, punchAPI } from "../services/api";
 import { isLateCheckIn } from "../utils/adminData";
-import { downloadCsv, isSundayDate } from "../utils/helpers";
+import { downloadCsv, isSundayDate, buildDailyPunchReportRows } from "../utils/helpers";
 import { Search, Download, Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 
 const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "--";
@@ -227,7 +227,7 @@ const loadPunchHistory = async () => {
     }
   };
 
-  // Export full punch history CSV for current month
+  // Export full punch history CSV for current month (one clean row per date)
   const handleExportPunchHistory = async () => {
     setExportingPunch(true);
     try {
@@ -235,31 +235,18 @@ const loadPunchHistory = async () => {
       const data = await punchAPI.getMyPunches({ year, month });
       const punches = data?.punches || [];
 
-      // Pair each Punch In with its next Punch Out per session
-      const sortedP = [...punches].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      const getPunchOut = (p, list) => {
-        const idx = list.indexOf(p);
-        for (let i = idx + 1; i < list.length; i++) {
-          if (list[i].action === "Punch Out") return fmtTime(list[i].timestamp);
-        }
-        return "--";
-      };
-
-      const headers = ["Date", "Punch In Time", "Punch Out Time", "Action", "Status"];
+      const headers = ["Date", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
+      const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: false });
       downloadCsv(
         [
-          ["Employee", user?.name || "", "Employee ID", user?.employeeId || ""],
+          ["HEXA STAFF PORTAL - MY PUNCH REPORT"],
+          ["Employee", `${user?.name || ""} (${user?.employeeId || ""})`],
           ["Month", filterMonth],
-          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Exported At", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Total Days", dailyRows.length],
           [],
           headers,
-          ...sortedP.map((p) => [
-            fmtDate(p.timestamp),
-            p.action === "Punch Out" ? "--" : fmtTime(p.timestamp),
-            p.action === "Punch In" ? getPunchOut(p, sortedP) : (p.action === "Punch Out" ? fmtTime(p.timestamp) : "--"),
-            p.action,
-            p.status || "--",
-          ]),
+          ...dailyRows,
         ],
         `punch-history-${filterMonth}.csv`
       );
@@ -270,39 +257,24 @@ const loadPunchHistory = async () => {
     }
   };
 
-  // Export all-time punch history CSV
+  // Export all-time punch history CSV (one clean row per date)
   const handleExportAllPunches = async () => {
     setExportingAllPunch(true);
     try {
       const data = await punchAPI.getMyPunches(); // No filter = all-time
       const punches = data?.punches || [];
 
-      // Pair each Punch In with its next Punch Out per session
-      const sortedAll = [...punches].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      const getPunchOutAll = (p, list) => {
-        const idx = list.indexOf(p);
-        for (let i = idx + 1; i < list.length; i++) {
-          if (list[i].action === "Punch Out") return fmtTime(list[i].timestamp);
-        }
-        return "--";
-      };
-
-      const headers = ["Date", "Punch In Time", "Punch Out Time", "Action", "Status"];
+      const headers = ["Date", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
+      const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: false });
       downloadCsv(
         [
-          ["Employee", user?.name || "", "Employee ID", user?.employeeId || ""],
-          ["Export Date", new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })],
-          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
-          ["Total Records", punches.length],
+          ["HEXA STAFF PORTAL - ALL-TIME PUNCH REPORT"],
+          ["Employee", `${user?.name || ""} (${user?.employeeId || ""})`],
+          ["Exported At", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Total Days", dailyRows.length],
           [],
           headers,
-          ...sortedAll.map((p) => [
-            fmtDate(p.timestamp),
-            p.action === "Punch Out" ? "--" : fmtTime(p.timestamp),
-            p.action === "Punch In" ? getPunchOutAll(p, sortedAll) : (p.action === "Punch Out" ? fmtTime(p.timestamp) : "--"),
-            p.action,
-            p.status || "--",
-          ]),
+          ...dailyRows,
         ],
         `all-time-punch-history.csv`
       );

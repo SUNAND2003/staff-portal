@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
-import { getAvatarUrl, downloadCsv, isSundayDate } from "../utils/helpers";
+import { getAvatarUrl, downloadCsv, isSundayDate, buildDailyPunchReportRows } from "../utils/helpers";
 import { mapAttendanceRecord, getCompletedHours } from "../utils/adminData";
 import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock, ChevronDown } from "lucide-react";
 import { attendanceAPI, punchAPI, employeeAPI } from "../services/api";
@@ -22,8 +22,8 @@ const STATUS_STYLE = {
   Absent:     "bg-slate-100 text-gray-500 border border-gray-200",
 };
 
-const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "--";
-const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "--";
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "--";
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "--";
 
 const todayStr = () => {
   const now = new Date();
@@ -214,7 +214,7 @@ useEffect(() => {
 
       if (exportMode === "all") {
         queryParams = { date: "all", limit: 100000 };
-        headerLabel = `All-Time Punch Log — ${empTag}`;
+        headerLabel = `All-Time Punch Report - ${empTag}`;
         filename    = `all-time-punch-log${empFile}.csv`;
       } else if (exportMode === "month") {
         const [y, m] = exportMonth.split("-");
@@ -223,7 +223,7 @@ useEffect(() => {
         const endDate   = `${y}-${m}-${String(lastDay).padStart(2, "0")}`;
         queryParams = { startDate, endDate, limit: 100000 };
         const monthLabel = new Date(parseInt(y), parseInt(m) - 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
-        headerLabel = `Punch Log — ${monthLabel} — ${empTag}`;
+        headerLabel = `Monthly Punch Report (${monthLabel}) - ${empTag}`;
         filename    = `punch-log-${exportMonth}${empFile}.csv`;
       } else {
         // custom date range — always send startDate/endDate
@@ -231,20 +231,17 @@ useEffect(() => {
         const end   = punchExportEndDate || punchExportDate;
         queryParams = { startDate: start, endDate: end, limit: 100000 };
         if (start === end) {
-          headerLabel = `Punch Log ${start} — ${empTag}`;
+          headerLabel = `Daily Punch Report (${start}) - ${empTag}`;
           filename    = `punch-log-${start}${empFile}.csv`;
         } else {
-          headerLabel = `Punch Log ${start} to ${end} — ${empTag}`;
+          headerLabel = `Punch Report (${start} to ${end}) - ${empTag}`;
           filename    = `punch-log-${start}-to-${end}${empFile}.csv`;
         }
       }
 
       if (selectedEmployee) queryParams.employeeId = selectedEmployee.id;
 
-      console.log("[PunchExport] params:", queryParams);
       const data = await punchAPI.getAllPunches(queryParams);
-      console.log("[PunchExport] response:", data);
-
       const punches = Array.isArray(data?.punches) ? data.punches : [];
 
       if (punches.length === 0) {
@@ -252,55 +249,19 @@ useEffect(() => {
         return;
       }
 
-      // Pair each Punch In with its next Punch Out (same employee, same date)
-      const punchOutMap = new Map();
-      const sorted = [...punches].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      sorted.forEach((p) => {
-        if (p.action === "Punch Out") {
-          const key = `${p.employeeId}|${p.date || new Date(p.timestamp).toISOString().split('T')[0]}`;
-          if (!punchOutMap.has(key)) punchOutMap.set(key, p.timestamp);
-        }
-      });
-      // Build a map of Punch In → Punch Out time by grouping per employee+date
-      const sessionMap = new Map();
-      sorted.forEach((p) => {
-        const date = p.date || (p.timestamp ? new Date(p.timestamp).toISOString().split('T')[0] : "");
-        const key = `${p.employeeId}|${date}`;
-        if (!sessionMap.has(key)) sessionMap.set(key, []);
-        sessionMap.get(key).push(p);
-      });
-      const getPunchOutTime = (p) => {
-        const date = p.date || (p.timestamp ? new Date(p.timestamp).toISOString().split('T')[0] : "");
-        const key = `${p.employeeId}|${date}`;
-        const group = sessionMap.get(key) || [];
-        const idx = group.indexOf(p);
-        for (let i = idx + 1; i < group.length; i++) {
-          if (group[i].action === "Punch Out") {
-            return new Date(group[i].timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-          }
-        }
-        return "--";
-      };
-
-      const headers = ["Date", "Punch In Time", "Punch Out Time", "Employee ID", "Employee Name", "Action", "Status"];
-      const rows = punches.map((p) => [
-        p.date || (p.timestamp ? new Date(p.timestamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "--"),
-        p.action === "Punch Out" ? "--" : (p.timestamp ? fmtTime(p.timestamp) : "--"),
-        p.action === "Punch In" ? getPunchOutTime(p) : (p.action === "Punch Out" && p.timestamp ? fmtTime(p.timestamp) : "--"),
-        p.employeeId || "--",
-        p.employeeName || "--",
-        p.action || "--",
-        p.status || "--",
-      ]);
+      const headers = ["Date", "Employee ID", "Employee Name", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
+      const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: true });
 
       downloadCsv(
         [
-          [headerLabel],
-          ["Exported", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
-          ["Total Records", punches.length],
+          ["HEXA STAFF PORTAL - PUNCH REPORT"],
+          ["Report", headerLabel],
+          ["Employee", empTag],
+          ["Exported At", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
+          ["Total Days", dailyRows.length],
           [],
           headers,
-          ...rows,
+          ...dailyRows,
         ],
         filename
       );

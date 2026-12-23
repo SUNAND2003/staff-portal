@@ -211,3 +211,152 @@ export const isSundayDate = (dateVal) => {
   const ist = new Date(d.getTime() + 330 * 60 * 1000);
   return ist.getUTCDay() === 0;
 };
+
+/**
+ * Group raw punch events into one clean summary row per (employeeId, date)
+ * with Punch In, Punch Out, Break, Work Hours, and Status on the same line.
+ */
+export const buildDailyPunchReportRows = (punches = [], { includeEmployee = true } = {}) => {
+  const fmtIstTime = (iso) =>
+    iso
+      ? new Date(iso).toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+          timeZone: 'Asia/Kolkata',
+        }).toUpperCase()
+      : '--';
+
+  const fmtIstDate = (dateStr) => {
+    if (!dateStr) return '--';
+    const d = new Date(`${dateStr}T12:00:00Z`);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+
+  const isLate = (iso) => {
+    if (!iso) return false;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return false;
+    const ist = new Date(d.getTime() + 330 * 60 * 1000);
+    return ist.getUTCHours() * 60 + ist.getUTCMinutes() > 10 * 60;
+  };
+
+  const groups = new Map();
+  for (const p of punches) {
+    const dateKey =
+      p.date ||
+      (p.timestamp
+        ? new Date(p.timestamp).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+        : '');
+    const empId = p.employeeId || '--';
+    const empName = p.employeeName || '--';
+    const key = `${empId}|${dateKey}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        dateKey,
+        empId,
+        empName,
+        events: [],
+      });
+    }
+    groups.get(key).events.push(p);
+  }
+
+  const summaries = [];
+  for (const g of groups.values()) {
+    const sorted = [...g.events].sort(
+      (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
+    );
+
+    const firstIn = sorted.find((e) => e.action === 'Punch In') || null;
+    const lastOut = [...sorted].reverse().find((e) => e.action === 'Punch Out') || null;
+    const lastEvent = sorted[sorted.length - 1] || null;
+
+    let breakSeconds = 0;
+    let openBreakStart = null;
+    for (const ev of sorted) {
+      if (ev.action === 'Break Start' && ev.timestamp && !openBreakStart) {
+        openBreakStart = new Date(ev.timestamp).getTime();
+      } else if (ev.action === 'Break End' && ev.timestamp && openBreakStart) {
+        const endMs = new Date(ev.timestamp).getTime();
+        if (!Number.isNaN(endMs) && endMs > openBreakStart) {
+          breakSeconds += Math.floor((endMs - openBreakStart) / 1000);
+        }
+        openBreakStart = null;
+      }
+    }
+
+    let workText = '--';
+    if (firstIn?.timestamp && lastOut?.timestamp) {
+      const startMs = new Date(firstIn.timestamp).getTime();
+      const endMs = new Date(lastOut.timestamp).getTime();
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
+        const netSec = Math.max(0, Math.floor((endMs - startMs) / 1000) - breakSeconds);
+        const h = Math.floor(netSec / 3600);
+        const m = Math.floor((netSec % 3600) / 60);
+        workText = `${h}h ${m}m`;
+      }
+    }
+
+    const breakText =
+      breakSeconds > 0
+        ? breakSeconds >= 3600
+          ? `${Math.floor(breakSeconds / 3600)}h ${Math.floor((breakSeconds % 3600) / 60)}m`
+          : `${Math.floor(breakSeconds / 60)}m`
+        : '0m';
+
+    let statusText = 'Recorded';
+    if (isSundayDate(g.dateKey) && !firstIn) {
+      statusText = 'Sunday Leave';
+    } else if (firstIn && lastOut) {
+      statusText = isLate(firstIn.timestamp) ? 'Completed (Late)' : 'Completed';
+    } else if (firstIn && !lastOut) {
+      if (lastEvent?.action === 'Break Start') {
+        statusText = 'On Break';
+      } else {
+        statusText = isLate(firstIn.timestamp) ? 'Working (Late)' : 'Working';
+      }
+    } else if (lastOut) {
+      statusText = 'Completed';
+    } else if (lastEvent?.status) {
+      statusText = lastEvent.status;
+    }
+
+    summaries.push({
+      dateKey: g.dateKey,
+      empName: g.empName,
+      row: includeEmployee
+        ? [
+            fmtIstDate(g.dateKey),
+            g.empId,
+            g.empName,
+            firstIn ? fmtIstTime(firstIn.timestamp) : '--',
+            lastOut ? fmtIstTime(lastOut.timestamp) : '--',
+            breakText,
+            workText,
+            statusText,
+          ]
+        : [
+            fmtIstDate(g.dateKey),
+            firstIn ? fmtIstTime(firstIn.timestamp) : '--',
+            lastOut ? fmtIstTime(lastOut.timestamp) : '--',
+            breakText,
+            workText,
+            statusText,
+          ],
+    });
+  }
+
+  summaries.sort((a, b) => {
+    if (b.dateKey !== a.dateKey) return b.dateKey.localeCompare(a.dateKey);
+    return a.empName.localeCompare(b.empName);
+  });
+
+  return summaries.map((s) => s.row);
+};
