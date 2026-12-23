@@ -1,5 +1,5 @@
 // src/pages/Reports.jsx
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
 import DashboardLayout from "../layouts/DashboardLayout";
 import useAuthStore from "../store/authStore";
@@ -193,6 +193,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(null);
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -219,6 +220,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         }
       }
 
+      const todayIst = localTodayStr();
       const byFullDate = new Map();
       const byDayNum = new Map();
       for (const rec of myRecords) {
@@ -229,34 +231,79 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         }
       }
 
-      const resolveRowStatus = (row) => {
+      const monthlyByFullDate = new Map();
+      const monthlyByDayNum = new Map();
+      for (const d of (data.monthlyData || [])) {
+        if (d.fullDate) monthlyByFullDate.set(d.fullDate, d);
+        if (d.date !== undefined) monthlyByDayNum.set(d.date, d);
+      }
+
+      const resolveRowStatus = (row, dateStr) => {
+        if (isSundayDate(dateStr) && !row.checkIn) return "on_leave";
         if (row.rawStatus === "on_leave" || row.status === "on_leave") return "on_leave";
-        if (row.rawStatus === "absent") return "absent";
         if (row.rawStatus === "on_break" || row.status === "on_break") return "on_break";
+        if (row.rawStatus === "absent") {
+          const noPunchPast = !row.checkIn && !row.checkOut && !row.statusOverridden && dateStr && dateStr < todayIst;
+          return noPunchPast ? "on_leave" : "absent";
+        }
         if (row.checkIn) {
           const late = (typeof row.lateCutoffMinutes === "number" || row.statusOverridden)
             ? Boolean(row.isLate)
             : isLateCheckIn(row.checkIn);
           return late ? "late" : "present";
         }
+        if (!row.rawStatus && dateStr && dateStr < todayIst) {
+          return "on_leave";
+        }
         return row.status || "absent";
       };
 
-      const mergedMonthly = (data.monthlyData || []).map((d) => {
-        const rec = (d.fullDate && byFullDate.get(d.fullDate)) || byDayNum.get(d.date);
-        const merged = {
-          ...d,
-          checkIn: d.checkIn || rec?.checkIn || null,
-          checkOut: d.checkOut || rec?.checkOut || null,
-          rawStatus: d.rawStatus || rec?.status,
-          isLate: rec && typeof rec.lateCutoffMinutes === "number" ? rec.isLate : d.isLate,
-          lateCutoffMinutes: typeof d.lateCutoffMinutes === "number" ? d.lateCutoffMinutes : rec?.lateCutoffMinutes,
-          statusOverridden: Boolean(d.statusOverridden || rec?.statusOverridden),
-          hours: d.hours || (rec?.totalHours ? Math.round(rec.totalHours * 10) / 10 : 0),
-        };
-        merged.status = resolveRowStatus(merged);
-        return merged;
-      });
+      // Build full date list up to min(endDate, todayIst) so past days without punch in/out show as Leave
+      let mergedMonthly = [];
+      if (data.startDate && data.endDate) {
+        const effectiveEnd = data.endDate > todayIst ? todayIst : data.endDate;
+        const cur = new Date(`${data.startDate}T12:00:00Z`);
+        const end = new Date(`${effectiveEnd}T12:00:00Z`);
+        while (!Number.isNaN(cur.getTime()) && !Number.isNaN(end.getTime()) && cur <= end) {
+          const fullDate = cur.toISOString().slice(0, 10);
+          const dayNum = parseInt(fullDate.split("-")[2], 10);
+          const d = monthlyByFullDate.get(fullDate) || (filterType === "month" ? monthlyByDayNum.get(dayNum) : null) || {};
+          const rec = byFullDate.get(fullDate) || (filterType === "month" ? byDayNum.get(dayNum) : null);
+          const merged = {
+            date: dayNum,
+            fullDate,
+            checkIn: d.checkIn || rec?.checkIn || null,
+            checkOut: d.checkOut || rec?.checkOut || null,
+            rawStatus: d.rawStatus || rec?.status || null,
+            isLate: rec && typeof rec.lateCutoffMinutes === "number" ? rec.isLate : d.isLate,
+            lateCutoffMinutes: typeof d.lateCutoffMinutes === "number" ? d.lateCutoffMinutes : rec?.lateCutoffMinutes,
+            statusOverridden: Boolean(d.statusOverridden || rec?.statusOverridden),
+            hours: d.hours || (rec?.totalHours ? Math.round(rec.totalHours * 10) / 10 : 0),
+            status: d.status || null,
+          };
+          merged.status = resolveRowStatus(merged, fullDate);
+          mergedMonthly.push(merged);
+          cur.setUTCDate(cur.getUTCDate() + 1);
+        }
+      } else {
+        mergedMonthly = (data.monthlyData || []).map((d) => {
+          const rec = (d.fullDate && byFullDate.get(d.fullDate)) || byDayNum.get(d.date);
+          const fullDate = d.fullDate || rec?.date || "";
+          const merged = {
+            ...d,
+            fullDate,
+            checkIn: d.checkIn || rec?.checkIn || null,
+            checkOut: d.checkOut || rec?.checkOut || null,
+            rawStatus: d.rawStatus || rec?.status,
+            isLate: rec && typeof rec.lateCutoffMinutes === "number" ? rec.isLate : d.isLate,
+            lateCutoffMinutes: typeof d.lateCutoffMinutes === "number" ? d.lateCutoffMinutes : rec?.lateCutoffMinutes,
+            statusOverridden: Boolean(d.statusOverridden || rec?.statusOverridden),
+            hours: d.hours || (rec?.totalHours ? Math.round(rec.totalHours * 10) / 10 : 0),
+          };
+          merged.status = resolveRowStatus(merged, fullDate);
+          return merged;
+        });
+      }
 
       if (mergedMonthly.length > 0) {
         const presentDays = mergedMonthly.filter((r) => r.status === "present" || r.status === "late" || r.status === "on_break").length;
@@ -266,6 +313,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         const workingDays = Math.max(0, mergedMonthly.length - leaveAtt);
         setReport({
           ...data,
+          totalDays: mergedMonthly.length,
           presentDays,
           absentDays,
           lateDays,
@@ -277,6 +325,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
       } else {
         setReport(data);
       }
+      setSelectedDay(null);
     } catch (e) {
       console.error("Employee report error:", e);
       setReport(null);
@@ -409,8 +458,49 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     },
   ];
 
-  const weekBarData = (report.weeklyData || []).map((d) => ({ label: d.day, value: d.work }));
-  const monthBarData = (report.monthlyData || []).map((d) => ({ label: String(d.date), value: d.hours }));
+  const weekBarData = (report?.weeklyData || []).map((d) => ({ label: d.day, value: d.work }));
+  const monthBarData = (report?.monthlyData || []).map((d) => ({ label: String(d.date), value: d.hours }));
+
+  const todayIst = localTodayStr();
+  const calendarMonthStr = (report?.startDate || todayIst).slice(0, 7);
+  const calendarData = useMemo(() => {
+    const [yStr, mStr] = calendarMonthStr.split("-");
+    const year = parseInt(yStr, 10);
+    const month = parseInt(mStr, 10);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+
+    const recordMap = new Map();
+    for (const row of (report?.monthlyData || [])) {
+      const key = row.fullDate || `${year}-${String(month).padStart(2, "0")}-${String(row.date).padStart(2, "0")}`;
+      recordMap.set(key, row);
+    }
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push({ empty: true, key: `empty-${i}` });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const weekday = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+      cells.push({
+        empty: false,
+        key: dateStr,
+        day: d,
+        dateStr,
+        isSunday: weekday === 0,
+        isToday: dateStr === todayIst,
+        isFuture: dateStr > todayIst,
+        record: recordMap.get(dateStr) || null,
+      });
+    }
+    return { monthLabel, cells };
+  }, [calendarMonthStr, report?.monthlyData, todayIst]);
 
   return (
     <div className="space-y-8">
@@ -571,14 +661,230 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         </div>
       </div>
 
+      {/* Attendance Calendar */}
+      <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-gray-900 shrink-0">
+              <Calendar size={18} />
+            </div>
+            <div>
+              <h3 className="text-lg sm:text-xl font-black text-gray-900">Attendance Calendar</h3>
+              <p className="text-xs sm:text-sm text-gray-400">{calendarData.monthLabel}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs font-semibold text-gray-600">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-md bg-emerald-500 border border-emerald-600" />
+              Present
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-md bg-red-500 border border-red-600" />
+              Sunday
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-md bg-amber-400 border border-amber-500" />
+              Late
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-md bg-blue-400 border border-blue-500" />
+              Leave
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-md bg-slate-200 border border-slate-300" />
+              Absent
+            </span>
+          </div>
+        </div>
+
+        <div className="p-3.5 sm:p-6">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 mb-2">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, idx) => (
+              <div
+                key={day}
+                className={`text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider py-1 ${
+                  idx === 0 ? "text-red-600" : "text-gray-400"
+                }`}
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+            {calendarData.cells.map((cell) => {
+              if (cell.empty) {
+                return <div key={cell.key} className="h-12 sm:h-16 rounded-xl sm:rounded-2xl bg-slate-50/40" />;
+              }
+
+              const st = cell.record?.status || null;
+              const isNoPunchPastDay =
+                !cell.isFuture &&
+                !cell.isToday &&
+                (!cell.record ||
+                  (!cell.record.checkIn &&
+                    !cell.record.checkOut &&
+                    !(cell.record.statusOverridden && st === "absent")));
+
+              let cellCls = "border-gray-100 bg-slate-50/70 text-gray-500 hover:bg-slate-100";
+              let label = "";
+
+              if (cell.isSunday) {
+                cellCls = "border-red-200 bg-red-100 text-red-700 hover:bg-red-200/70";
+                label = "Sunday";
+              } else if (st === "present") {
+                cellCls = "border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200/70";
+                label = "Present";
+              } else if (st === "late") {
+                cellCls = "border-amber-200 bg-amber-100 text-amber-800 hover:bg-amber-200/70";
+                label = "Late";
+              } else if (st === "on_break") {
+                cellCls = "border-yellow-200 bg-yellow-100 text-yellow-800 hover:bg-yellow-200/70";
+                label = "Break";
+              } else if (st === "on_leave" || isNoPunchPastDay) {
+                cellCls = "border-blue-200 bg-blue-100 text-blue-800 hover:bg-blue-200/70";
+                label = "Leave";
+              } else if (st === "absent") {
+                cellCls = "border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200/70";
+                label = "Absent";
+              } else if (cell.isFuture) {
+                cellCls = "border-gray-100 bg-white text-gray-300";
+              }
+
+              const isSelected = selectedDay?.dateStr === cell.dateStr;
+
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() => setSelectedDay(isSelected ? null : cell)}
+                  title={`${cell.dateStr}${label ? ` · ${label}` : ""}`}
+                  className={`relative flex h-12 sm:h-16 flex-col items-center justify-center rounded-xl sm:rounded-2xl border p-1 transition-all cursor-pointer ${cellCls} ${
+                    cell.isToday ? "ring-2 ring-gray-900 ring-offset-1" : ""
+                  } ${isSelected ? "scale-[1.03] shadow-md ring-2 ring-indigo-500" : ""}`}
+                >
+                  <span className="text-xs sm:text-sm font-black leading-none">{cell.day}</span>
+                  {label && (
+                    <span className="mt-1 hidden sm:inline-block text-[10px] font-bold leading-none truncate max-w-full px-1">
+                      {label}
+                    </span>
+                  )}
+                  {label && (
+                    <span
+                      className={`mt-1 h-1.5 w-1.5 rounded-full sm:hidden ${
+                        cell.isSunday
+                          ? "bg-red-500"
+                          : label === "Present"
+                            ? "bg-emerald-600"
+                            : label === "Late"
+                              ? "bg-amber-500"
+                              : label === "Leave"
+                                ? "bg-blue-500"
+                                : "bg-slate-400"
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedDay && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm">
+              <div className="flex items-center gap-2 font-bold text-gray-900">
+                <span>{selectedDay.dateStr}</span>
+                {selectedDay.isSunday ? (
+                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
+                    Sunday Leave
+                  </span>
+                ) : selectedDay.record ? (
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
+                    selectedDay.record.status === "present"   ? "bg-emerald-100 text-emerald-700" :
+                    selectedDay.record.status === "late"      ? "bg-amber-100 text-amber-700"     :
+                    selectedDay.record.status === "on_break"  ? "bg-yellow-100 text-yellow-700"   :
+                    selectedDay.record.status === "on_leave"  ? "bg-blue-100 text-blue-700"       :
+                    "bg-slate-100 text-slate-600"
+                  }`}>
+                    {selectedDay.record.status === "on_leave" ? "On Leave" : selectedDay.record.status === "on_break" ? "On Break" : selectedDay.record.status}
+                  </span>
+                ) : selectedDay.isFuture ? (
+                  <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                    Upcoming
+                  </span>
+                ) : selectedDay.isToday ? (
+                  <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                    No Punch Yet
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-700 border border-blue-200">
+                    On Leave (No Punch In / Out)
+                  </span>
+                )}
+              </div>
+              {selectedDay.record && (
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-gray-600">
+                  <span>In: <strong className="font-mono text-gray-900">{fmtTime(selectedDay.record.checkIn)}</strong></span>
+                  <span>Out: <strong className="font-mono text-gray-900">{fmtTime(selectedDay.record.checkOut)}</strong></span>
+                  <span>Hours: <strong className="text-indigo-600">{selectedDay.record.hours ?? 0}h</strong></span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Monthly data table */}
       {report.monthlyData && report.monthlyData.length > 0 && (
-        <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
+        <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
             <h3 className="text-lg sm:text-xl font-black text-gray-900">Daily Attendance Log</h3>
             <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-400">{report.monthlyData.length} days in selected period</p>
           </div>
-          <div className="overflow-x-auto">
+
+          {/* MOBILE CARDS */}
+          <div className="divide-y divide-gray-100 block md:hidden">
+            {report.monthlyData.map((d, i) => {
+              const rowStatus = d.status || "absent";
+              const isSundayLeave = rowStatus === "on_leave" && isSundayDate(d.fullDate);
+              return (
+                <div key={d.fullDate || i} className="p-3.5 sm:p-4 space-y-2 bg-white">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-gray-900">
+                      Day {d.date}{d.fullDate ? ` · ${d.fullDate}` : ""}
+                    </span>
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize border ${
+                      isSundayLeave             ? "bg-red-100 text-red-700 border-red-200"         :
+                      rowStatus === "present"   ? "bg-emerald-100 text-emerald-700 border-emerald-200" :
+                      rowStatus === "late"      ? "bg-amber-100 text-amber-700 border-amber-200"     :
+                      rowStatus === "on_break"  ? "bg-yellow-100 text-yellow-700 border-yellow-200"   :
+                      rowStatus === "on_leave"  ? "bg-blue-100 text-blue-700 border-blue-200"       :
+                      "bg-slate-100 text-slate-500 border-gray-200"
+                    }`}>
+                      {isSundayLeave ? "Sunday Leave" : rowStatus === "on_leave" ? "On Leave" : rowStatus === "on_break" ? "On Break" : rowStatus}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center text-xs">
+                    <div>
+                      <span className="text-[10px] text-gray-400 font-bold block uppercase">In</span>
+                      <span className="font-mono font-semibold text-gray-800">{fmtTime(d.checkIn)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 font-bold block uppercase">Out</span>
+                      <span className="font-mono font-semibold text-gray-800">{fmtTime(d.checkOut)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 font-bold block uppercase">Hours</span>
+                      <span className="font-bold text-indigo-600">{d.hours}h</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* DESKTOP TABLE */}
+          <div className="overflow-x-auto hidden md:block">
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-slate-50">
@@ -592,7 +898,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                   const rowStatus = d.status || "absent";
                   const isSundayLeave = rowStatus === "on_leave" && isSundayDate(d.fullDate);
                   return (
-                    <tr key={i} className="transition-all hover:bg-slate-50">
+                    <tr key={d.fullDate || i} className="transition-all hover:bg-slate-50">
                       <td className="px-3.5 sm:px-5 py-3 font-semibold text-gray-900 whitespace-nowrap">Day {d.date}</td>
                       <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-700 whitespace-nowrap">{fmtTime(d.checkIn)}</td>
                       <td className="px-3.5 sm:px-5 py-3 font-mono text-xs text-gray-500 whitespace-nowrap">{fmtTime(d.checkOut)}</td>
@@ -608,13 +914,13 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                         </div>
                       </td>
                       <td className="px-3.5 sm:px-5 py-3">
-                        <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize ${
-                          isSundayLeave             ? "bg-red-100 text-red-700"         :
-                          rowStatus === "present"   ? "bg-emerald-100 text-emerald-700" :
-                          rowStatus === "late"      ? "bg-amber-100 text-amber-700"     :
-                          rowStatus === "on_break"  ? "bg-yellow-100 text-yellow-700"   :
-                          rowStatus === "on_leave"  ? "bg-blue-100 text-blue-700"       :
-                          "bg-slate-100 text-slate-500"
+                        <span className={`inline-flex rounded-full px-2.5 sm:px-3 py-1 text-[10px] font-bold capitalize border ${
+                          isSundayLeave             ? "bg-red-100 text-red-700 border-red-200"         :
+                          rowStatus === "present"   ? "bg-emerald-100 text-emerald-700 border-emerald-200" :
+                          rowStatus === "late"      ? "bg-amber-100 text-amber-700 border-amber-200"     :
+                          rowStatus === "on_break"  ? "bg-yellow-100 text-yellow-700 border-yellow-200"   :
+                          rowStatus === "on_leave"  ? "bg-blue-100 text-blue-700 border-blue-200"       :
+                          "bg-slate-100 text-slate-500 border-gray-200"
                         }`}>{isSundayLeave ? "Sunday Leave" : rowStatus === "on_leave" ? "On Leave" : rowStatus === "on_break" ? "On Break" : rowStatus}</span>
                       </td>
                     </tr>
