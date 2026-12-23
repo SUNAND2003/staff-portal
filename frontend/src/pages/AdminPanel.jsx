@@ -96,16 +96,23 @@ export default function AdminPanel() {
     return () => clearInterval(id);
   }, [refreshLivePunches]);
 
-  // Listen for local punch events (from same browser)
+  // Listen for local punch or status update events (from same browser)
   useEffect(() => {
     const handlePunch = () => {
       refreshLivePunches();
     };
+    const handleUpdate = () => {
+      refresh();
+    };
     window.addEventListener("punch", handlePunch);
-    return () => window.removeEventListener("punch", handlePunch);
-  }, [refreshLivePunches]);
+    window.addEventListener("attendanceUpdate", handleUpdate);
+    return () => {
+      window.removeEventListener("punch", handlePunch);
+      window.removeEventListener("attendanceUpdate", handleUpdate);
+    };
+  }, [refreshLivePunches, refresh]);
 
-  const presentCount  = attendance.filter((r) => r.status === "Present").length;
+  const presentCount  = attendance.filter((r) => r.status === "Present" || r.status === "Late" || r.status === "On Break").length;
   const absentCount   = attendance.filter((r) => r.status === "Absent").length;
   const lateCount     = attendance.filter((r) => r.isLate).length;
   const onLeaveCount  = leaves.filter((l) => l.status === "Approved").length;

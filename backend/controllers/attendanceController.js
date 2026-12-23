@@ -39,6 +39,7 @@ exports.checkIn = async (req, res) => {
       record.checkIn = now;
       record.status  = 'working';
       record.isLate  = isLate;
+      record.statusOverridden = false;
     } else {
       record = new Attendance({
         employee:   req.user._id,
@@ -47,6 +48,7 @@ exports.checkIn = async (req, res) => {
         checkIn:    now,
         status:     'working',
         isLate,
+        statusOverridden: false,
       });
     }
 
@@ -263,10 +265,14 @@ exports.getReport = async (req, res) => {
 
     const records = await Attendance.find(filter).sort({ date: 1 });
 
-    const present  = records.filter((r) => r.checkIn).length;
-    const absent   = records.filter((r) => !r.checkIn && r.status !== 'on_leave').length;
+    const present  = records.filter((r) => r.checkIn && r.status !== 'absent' && r.status !== 'on_leave').length;
+    const absent   = records.filter((r) => r.status === 'absent' || (!r.checkIn && r.status !== 'on_leave')).length;
     const onLeave  = records.filter((r) => r.status === 'on_leave').length;
-    const late     = records.filter((r) => r.isLate).length;
+    const late     = records.filter((r) => {
+      if (r.status === 'absent' || r.status === 'on_leave') return false;
+      if (r.statusOverridden) return Boolean(r.isLate);
+      return r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
+    }).length;
     const totalHrs = records.reduce((s, r) => s + r.totalHours, 0);
 
     res.json({
@@ -306,13 +312,24 @@ exports.updateAttendance = async (req, res) => {
         leave: 'on_leave',
       };
       const norm = String(status).toLowerCase().trim().replace(/[-\s]+/g, '_');
-      record.status = map[norm] || record.status;
-      if (norm === 'late') record.isLate = true;
-      else if (norm === 'present' || norm === 'working') record.isLate = false;
+      if ((norm === 'present' || norm === 'late') && record.checkOut) {
+        record.status = 'checked_out';
+      } else {
+        record.status = map[norm] || record.status;
+      }
+      if (norm === 'late') {
+        record.isLate = true;
+      } else if (norm === 'present' || norm === 'working' || norm === 'absent' || norm === 'on_leave') {
+        record.isLate = false;
+      }
+      record.statusOverridden = true;
     }
     if (checkIn !== undefined) record.checkIn = checkIn ? new Date(checkIn) : null;
     if (checkOut !== undefined) record.checkOut = checkOut ? new Date(checkOut) : null;
-    if (isLate !== undefined) record.isLate = Boolean(isLate);
+    if (isLate !== undefined) {
+      record.isLate = Boolean(isLate);
+      record.statusOverridden = true;
+    }
     if (totalHours !== undefined) record.totalHours = Number(totalHours);
     if (notes !== undefined) record.notes = String(notes);
 

@@ -154,6 +154,7 @@ useEffect(() => {
     try {
       await attendanceAPI.updateAttendance(recordId, { status: newStatus });
       toast.success("Attendance status updated");
+      window.dispatchEvent(new CustomEvent("attendanceUpdate"));
       reload();
     } catch (err) {
       console.error("Status update error:", err);

@@ -38,6 +38,7 @@ const attendanceSchema = new mongoose.Schema(
     // Derived fields updated on checkOut
     totalHours: { type: Number, default: 0 },
     isLate: { type: Boolean, default: false },
+    statusOverridden: { type: Boolean, default: false },
 
     notes: { type: String, default: '' },
   },

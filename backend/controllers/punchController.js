@@ -189,11 +189,13 @@ exports.recordPunch = async (req, res) => {
           checkIn: now,
           status: 'working',
           isLate,
+          statusOverridden: false,
         });
       } else if (!newAttendance.checkIn) {
         newAttendance.checkIn = now;
         newAttendance.status = 'working';
         newAttendance.isLate = isLate;
+        newAttendance.statusOverridden = false;
       }
 
       await newAttendance.save();

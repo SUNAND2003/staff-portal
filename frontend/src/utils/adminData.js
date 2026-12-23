@@ -136,9 +136,14 @@ export const mapAttendanceRecord = (r) => {
   const empId      = r.employeeId      || empObj.employeeId               || "—";
   const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
-  // Derive late status strictly from check-in after 10:00 AM IST (fallback to r.isLate if no checkIn)
-  const late = r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
+  // Respect manual admin overrides; otherwise derive late strictly from check-in after 10:00 AM IST
   let displayStatus = STATUS_MAP[r.status] || "Absent";
+  let late = false;
+  if (displayStatus !== "Absent" && displayStatus !== "On Leave") {
+    late = r.statusOverridden
+      ? Boolean(r.isLate)
+      : (r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate));
+  }
   if (late && displayStatus === "Present") displayStatus = "Late";
 
   const completed = getCompletedHours(r, new Date());
@@ -158,6 +163,7 @@ export const mapAttendanceRecord = (r) => {
     status:     displayStatus,
 
     // ✅ rawDate: prefer r.date (YYYY-MM-DD string from schema) for TZ-safe filtering
+    date:       r.date || null,
     rawDate:    r.date || r.checkIn || r.createdAt || null,
 
     isLate:     late,
