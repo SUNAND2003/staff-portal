@@ -274,14 +274,6 @@ export default function AdminConfig() {
           )}
 
           {/* FORM */}
-          {loading ? (
-            <div className="flex items-center justify-center rounded-[32px] border border-gray-200 bg-white p-12 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-                <span className="text-sm font-semibold text-gray-600">Loading configuration...</span>
-              </div>
-            </div>
-          ) : (
             <form onSubmit={handleSave} className="rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white p-4 sm:p-8 shadow-sm">
               
               {/* PUNCH TIMES */}
@@ -513,7 +505,6 @@ export default function AdminConfig() {
               </div>
 
             </form>
-          )}
 
         </div>
         {/* END CONTENT */}

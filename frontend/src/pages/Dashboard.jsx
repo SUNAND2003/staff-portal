@@ -216,19 +216,6 @@ export default function Dashboard() {
   const canBreakEnd   = attendance?.status === "on_break";
   const isCheckedOut  = Boolean(attendance?.checkOut);
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex h-[70vh] items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <Loader size={36} className="animate-spin text-indigo-600" />
-            <p className="text-sm font-semibold text-slate-500">Loading your workspace...</p>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   const todayDateFormatted = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
     day: "numeric",

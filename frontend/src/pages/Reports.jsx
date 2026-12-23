@@ -191,12 +191,12 @@ function BarChart({ data, maxVal, color = "bg-[#111827]" }) {
 function EmployeeReportView({ filterType, startDate, endDate }) {
   const { user } = useAuthStore();
   const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
 
   const loadReport = useCallback(async () => {
-    setLoading(true);
+    setHasError(false);
     try {
       const params = buildFilter(filterType, startDate, endDate);
       const data = await reportsAPI.get(params);
@@ -328,9 +328,8 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
       setSelectedDay(null);
     } catch (e) {
       console.error("Employee report error:", e);
+      setHasError(true);
       setReport(null);
-    } finally {
-      setLoading(false);
     }
   }, [filterType, startDate, endDate]);
 
@@ -445,13 +444,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     return { monthLabel, cells };
   }, [calendarMonthStr, report?.monthlyData, todayIst]);
 
-  if (loading) return (
-    <div className="flex items-center justify-center py-32">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-gray-900" />
-    </div>
-  );
-
-  if (!report) return (
+  if (hasError && !report) return (
     <div className="flex flex-col items-center justify-center py-32 text-center">
       <AlertCircle size={48} className="mb-4 text-gray-300" />
       <p className="font-semibold text-gray-500">Could not load report</p>
@@ -459,48 +452,63 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     </div>
   );
 
-  const attendancePercent = report.attendancePercent ?? 0;
-  const taskComplete = report.taskStats?.total > 0
-    ? Math.round((report.taskStats.completed / report.taskStats.total) * 100)
+  const safeReport = report || {
+    totalDays: 0,
+    presentDays: 0,
+    absentDays: 0,
+    lateDays: 0,
+    leaveDays: 0,
+    totalHours: 0,
+    avgHours: 0,
+    totalBreak: 0,
+    attendancePercent: 0,
+    taskStats: { total: 0, completed: 0, inProgress: 0, pending: 0, onHold: 0 },
+    weeklyData: [],
+    monthlyData: [],
+  };
+
+  const attendancePercent = safeReport.attendancePercent ?? 0;
+  const taskComplete = safeReport.taskStats?.total > 0
+    ? Math.round((safeReport.taskStats.completed / safeReport.taskStats.total) * 100)
     : 0;
 
   const statCards = [
     {
       label: "Days Present",
-      value: `${report.presentDays}/${report.totalDays}`,
-      sub: `${report.lateDays} late arrival${report.lateDays !== 1 ? "s" : ""}`,
+      value: `${safeReport.presentDays}/${safeReport.totalDays}`,
+      sub: `${safeReport.lateDays} late arrival${safeReport.lateDays !== 1 ? "s" : ""}`,
       icon: Calendar,
       bg: "bg-emerald-100 text-emerald-600",
       accent: attendancePercent,
     },
     {
       label: "Total Hours",
-      value: `${report.totalHours}h`,
-      sub: `avg ${report.avgHours}h/day`,
+      value: `${safeReport.totalHours}h`,
+      sub: `avg ${safeReport.avgHours}h/day`,
       icon: Clock,
       bg: "bg-indigo-100 text-indigo-600",
-      accent: Math.min(100, (report.avgHours / 8) * 100),
+      accent: Math.min(100, (safeReport.avgHours / 8) * 100),
     },
     {
       label: "Attendance",
       value: `${attendancePercent}%`,
-      sub: `${report.absentDays} absent day${report.absentDays !== 1 ? "s" : ""}`,
+      sub: `${safeReport.absentDays} absent day${safeReport.absentDays !== 1 ? "s" : ""}`,
       icon: TrendingUp,
       bg: attendancePercent >= 80 ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600",
       accent: attendancePercent,
     },
     {
       label: "Tasks Done",
-      value: `${report.taskStats?.completed ?? 0}/${report.taskStats?.total ?? 0}`,
-      sub: `${report.taskStats?.inProgress ?? 0} in progress`,
+      value: `${safeReport.taskStats?.completed ?? 0}/${safeReport.taskStats?.total ?? 0}`,
+      sub: `${safeReport.taskStats?.inProgress ?? 0} in progress`,
       icon: CheckSquare,
       bg: "bg-blue-100 text-blue-600",
       accent: taskComplete,
     },
   ];
 
-  const weekBarData = (report?.weeklyData || []).map((d) => ({ label: d.day, value: d.work }));
-  const monthBarData = (report?.monthlyData || []).map((d) => ({ label: String(d.date), value: d.hours }));
+  const weekBarData = (safeReport.weeklyData || []).map((d) => ({ label: d.day, value: d.work }));
+  const monthBarData = (safeReport.monthlyData || []).map((d) => ({ label: String(d.date), value: d.hours }));
 
   return (
     <div className="space-y-8">
@@ -560,7 +568,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
           <BarChart data={monthBarData.slice(0, 30)} maxVal={12} color="bg-emerald-500" />
           <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
             <span>0h</span>
-            <span className="font-semibold text-gray-600">Break time: {report.totalBreak}h total</span>
+            <span className="font-semibold text-gray-600">Break time: {safeReport.totalBreak}h total</span>
             <span>12h+</span>
           </div>
         </div>
@@ -582,10 +590,10 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
           </div>
           <div className="space-y-3">
             {[
-              { label: "Present",      value: report.presentDays, total: report.totalDays, color: "bg-emerald-500" },
-              { label: "Absent",       value: report.absentDays,  total: report.totalDays, color: "bg-red-400"     },
-              { label: "Late Arrivals",value: report.lateDays,    total: report.totalDays, color: "bg-amber-400"   },
-              { label: "Leave Days",   value: report.leaveDays,   total: report.totalDays, color: "bg-purple-400"  },
+              { label: "Present",      value: safeReport.presentDays, total: safeReport.totalDays, color: "bg-emerald-500" },
+              { label: "Absent",       value: safeReport.absentDays,  total: safeReport.totalDays, color: "bg-red-400"     },
+              { label: "Late Arrivals",value: safeReport.lateDays,    total: safeReport.totalDays, color: "bg-amber-400"   },
+              { label: "Leave Days",   value: safeReport.leaveDays,   total: safeReport.totalDays, color: "bg-purple-400"  },
             ].map(({ label, value, total, color }) => {
               const pct = total > 0 ? Math.round((value / total) * 100) : 0;
               return (
@@ -620,7 +628,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
               <p className="text-sm text-gray-400">Your assigned tasks</p>
             </div>
           </div>
-          {(report.taskStats?.total ?? 0) === 0 ? (
+          {(safeReport.taskStats?.total ?? 0) === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
               <CheckSquare size={36} className="mb-3 text-gray-200" />
               <p className="text-sm font-semibold text-gray-400">No tasks assigned for this period</p>
@@ -629,12 +637,12 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
             <>
               <div className="space-y-3">
                 {[
-                  { label: "Completed",   value: report.taskStats.completed,  color: "bg-emerald-500", badge: TASK_STATUS_STYLE.completed   },
-                  { label: "In Progress", value: report.taskStats.inProgress, color: "bg-blue-500",    badge: TASK_STATUS_STYLE.in_progress },
-                  { label: "Pending",     value: report.taskStats.pending,    color: "bg-amber-400",   badge: TASK_STATUS_STYLE.pending     },
-                  { label: "On Hold",     value: report.taskStats.onHold,     color: "bg-slate-400",   badge: TASK_STATUS_STYLE.on_hold     },
+                  { label: "Completed",   value: safeReport.taskStats.completed,  color: "bg-emerald-500", badge: TASK_STATUS_STYLE.completed   },
+                  { label: "In Progress", value: safeReport.taskStats.inProgress, color: "bg-blue-500",    badge: TASK_STATUS_STYLE.in_progress },
+                  { label: "Pending",     value: safeReport.taskStats.pending,    color: "bg-amber-400",   badge: TASK_STATUS_STYLE.pending     },
+                  { label: "On Hold",     value: safeReport.taskStats.onHold,     color: "bg-slate-400",   badge: TASK_STATUS_STYLE.on_hold     },
                 ].map(({ label, value, color, badge }) => {
-                  const pct = report.taskStats.total > 0 ? Math.round((value / report.taskStats.total) * 100) : 0;
+                  const pct = safeReport.taskStats.total > 0 ? Math.round((value / safeReport.taskStats.total) * 100) : 0;
                   return (
                     <div key={label}>
                       <div className="mb-1 flex items-center justify-between text-sm">
@@ -835,16 +843,16 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
       </div>
 
       {/* Monthly data table */}
-      {report.monthlyData && report.monthlyData.length > 0 && (
+      {safeReport.monthlyData && safeReport.monthlyData.length > 0 && (
         <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5">
             <h3 className="text-lg sm:text-xl font-black text-gray-900">Daily Attendance Log</h3>
-            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-400">{report.monthlyData.length} days in selected period</p>
+            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-400">{safeReport.monthlyData.length} days in selected period</p>
           </div>
 
           {/* MOBILE CARDS */}
           <div className="divide-y divide-gray-100 block md:hidden">
-            {report.monthlyData.map((d, i) => {
+            {safeReport.monthlyData.map((d, i) => {
               const rowStatus = d.status || "absent";
               const isSundayLeave = rowStatus === "on_leave" && isSundayDate(d.fullDate);
               return (
@@ -894,7 +902,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {report.monthlyData.map((d, i) => {
+                {safeReport.monthlyData.map((d, i) => {
                   const rowStatus = d.status || "absent";
                   const isSundayLeave = rowStatus === "on_leave" && isSundayDate(d.fullDate);
                   return (
@@ -1218,7 +1226,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
         <div className="flex flex-col gap-3.5 sm:gap-4 border-b border-gray-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg sm:text-2xl font-black text-gray-900">Attendance Report</h2>
-            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">{loading ? "Loading…" : `${filtered.length} record${filtered.length !== 1 ? "s" : ""} found`}</p>
+            <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-gray-500">{`${filtered.length} record${filtered.length !== 1 ? "s" : ""} found`}</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 w-full lg:w-auto">
             <div className="relative w-full lg:w-80">
@@ -1233,9 +1241,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
         </div>
         {/* MOBILE CARDS */}
         <div className="divide-y divide-gray-100 block md:hidden">
-          {loading ? (
-            <div className="py-12 text-center text-sm text-gray-400">Loading…</div>
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="py-12 text-center text-sm text-gray-400">No records for this period.</div>
           ) : (
             filtered.map((r, i) => (
@@ -1293,9 +1299,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
-                <tr><td colSpan={8} className="py-20 text-center text-sm text-gray-400">Loading…</td></tr>
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <tr><td colSpan={8} className="py-20 text-center text-sm text-gray-400">No records for this period.</td></tr>
               ) : (
                 filtered.map((r, i) => (

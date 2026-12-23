@@ -329,9 +329,7 @@ export default function AdminPanel() {
 
             {/* MOBILE ATTENDANCE CARDS */}
             <div className="divide-y divide-gray-100 block md:hidden">
-              {loading ? (
-                <div className="py-16 text-center text-sm text-gray-400">Loading...</div>
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <div className="py-16 text-center text-sm text-gray-400">No attendance records found.</div>
               ) : (
                 filtered.map((r, i) => {
@@ -414,9 +412,7 @@ export default function AdminPanel() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {loading ? (
-                    <tr><td colSpan={6} className="py-16 text-center text-sm text-gray-400">Loading...</td></tr>
-                  ) : filtered.length === 0 ? (
+                  {filtered.length === 0 ? (
                     <tr><td colSpan={6} className="py-16 text-center text-sm text-gray-400">No attendance records found.</td></tr>
                   ) : filtered.map((r, i) => {
                     const isSundayLeave = r.status === "On Leave" && isSundayDate(r.date || r.rawDate);

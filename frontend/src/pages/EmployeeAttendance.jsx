@@ -594,14 +594,7 @@ const loadPunchHistory = async () => {
 
               {/* MOBILE CARDS VIEW */}
               <div className="divide-y divide-gray-100 block md:hidden">
-                {loading ? (
-                  <div className="py-12 text-center text-sm text-gray-400">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-                      Loading attendance...
-                    </div>
-                  </div>
-                ) : filtered.length === 0 ? (
+                {filtered.length === 0 ? (
                   <div className="py-12 text-center text-sm text-gray-400">
                     No attendance records found for this month
                   </div>
@@ -650,14 +643,7 @@ const loadPunchHistory = async () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {loading ? (
-                      <tr><td colSpan={5} className="py-12 text-center text-sm text-gray-400">
-                        <div className="flex items-center justify-center gap-2">
-                          <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-                          Loading attendance...
-                        </div>
-                      </td></tr>
-                    ) : filtered.length === 0 ? (
+                    {filtered.length === 0 ? (
                       <tr><td colSpan={5} className="py-12 text-center text-sm text-gray-400">No attendance records found for this month</td></tr>
                     ) : (
                       filtered.map((record) => {
@@ -706,14 +692,7 @@ const loadPunchHistory = async () => {
 
             {/* MOBILE CARDS VIEW */}
             <div className="divide-y divide-gray-100 block md:hidden">
-              {punchLoading ? (
-                <div className="py-12 text-center text-sm text-gray-400">
-                  <div className="flex items-center justify-center gap-2">
-                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-                    Loading punch log...
-                  </div>
-                </div>
-              ) : punchHistory.length === 0 ? (
+              {punchHistory.length === 0 ? (
                 <div className="py-12 text-center text-sm text-gray-400">
                   No punch records found for this month
                 </div>
@@ -748,14 +727,7 @@ const loadPunchHistory = async () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {punchLoading ? (
-                    <tr><td colSpan={4} className="py-12 text-center text-sm text-gray-400">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-                        Loading punch log...
-                      </div>
-                    </td></tr>
-                  ) : punchHistory.length === 0 ? (
+                  {punchHistory.length === 0 ? (
                     <tr><td colSpan={4} className="py-12 text-center text-sm text-gray-400">No punch records found for this month</td></tr>
                   ) : (
                     punchHistory.map((p, i) => (

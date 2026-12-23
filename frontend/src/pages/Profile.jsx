@@ -341,19 +341,6 @@ export default function Profile() {
         .toUpperCase()
     : "U";
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex h-[70vh] items-center justify-center">
-          <div className="text-center">
-            <Loader size={36} className="mx-auto mb-3 animate-spin text-slate-800" />
-            <p className="text-sm font-semibold text-slate-500">Loading your profile...</p>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <DashboardLayout>
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 px-3 py-4 sm:px-5 md:px-6 lg:px-8">

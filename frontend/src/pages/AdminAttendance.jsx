@@ -392,9 +392,7 @@ useEffect(() => {
                 </div>
               </div>
 
-              {loading ? (
-                <div className="py-20 text-center text-sm text-gray-400">Loading attendance data...</div>
-              ) : attendance.length === 0 ? (
+              {attendance.length === 0 ? (
                 <div className="py-20 text-center">
                   <p className="text-sm text-gray-400">No attendance data yet. Employees need to punch in from their dashboard.</p>
                 </div>

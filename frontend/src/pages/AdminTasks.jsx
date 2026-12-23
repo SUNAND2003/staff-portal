@@ -480,7 +480,7 @@ export default function AdminTasks() {
               </div>
 
               <span className="sm:ml-auto text-xs font-medium text-gray-400">
-                {loading ? "Loading…" : `${filtered.length} task${filtered.length !== 1 ? "s" : ""}`}
+                {`${filtered.length} task${filtered.length !== 1 ? "s" : ""}`}
               </span>
             </div>
           </div>
@@ -489,9 +489,7 @@ export default function AdminTasks() {
           <div className="overflow-hidden rounded-2xl sm:rounded-[32px] border border-gray-200 bg-white/95 shadow-sm">
             {/* MOBILE CARDS (Visible on mobile) */}
             <div className="divide-y divide-gray-100 block md:hidden">
-              {loading ? (
-                <div className="py-16 text-center text-sm text-gray-400">Loading tasks…</div>
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <div className="py-16 text-center">
                   <p className="text-base font-bold text-gray-400">No tasks found</p>
                   <p className="mt-1 text-xs text-gray-300">Try a different filter or create a new task</p>
@@ -577,9 +575,7 @@ export default function AdminTasks() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading ? (
-                    <tr><td colSpan={6} className="py-20 text-center text-sm text-gray-400">Loading tasks…</td></tr>
-                  ) : filtered.length === 0 ? (
+                  {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-20 text-center">
                         <p className="text-lg font-bold text-gray-400">No tasks found</p>

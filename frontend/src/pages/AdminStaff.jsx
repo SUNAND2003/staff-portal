@@ -461,9 +461,7 @@ export default function AdminStaff() {
 
             {/* MOBILE STAFF CARDS */}
             <div className="divide-y divide-gray-100 block md:hidden">
-              {initialLoading ? (
-                <div className="py-16 text-center text-sm text-gray-400">Loading employees...</div>
-              ) : staffList.length === 0 ? (
+              {staffList.length === 0 ? (
                 <div className="py-16 text-center text-sm text-gray-400">No staff found.</div>
               ) : (
                 staffList.map((s) => (
@@ -577,13 +575,7 @@ export default function AdminStaff() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {initialLoading ? (
-                    <tr>
-                      <td colSpan={8} className="py-16 text-center text-sm text-gray-400">
-                        Loading employees...
-                      </td>
-                    </tr>
-                  ) : staffList.length === 0 ? (
+                  {staffList.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-16 text-center text-sm text-gray-400">
                         No staff found.

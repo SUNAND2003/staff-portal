@@ -230,9 +230,7 @@ export default function LeaveManagement() {
             </div>
           </div>
 
-          {loading ? (
-            <div className="rounded-[32px] border border-gray-200 bg-white/95 p-12 text-center text-sm text-gray-400 shadow-sm">Loading…</div>
-          ) : leaves.length === 0 ? (
+          {leaves.length === 0 ? (
             <div className="rounded-[32px] border border-dashed border-gray-300 bg-white/95 p-12 text-center shadow-sm backdrop-blur-md">
               <CalendarDays size={54} className="mx-auto text-gray-300" />
               <h3 className="mt-5 text-2xl font-bold text-gray-700">No Leave Requests</h3>

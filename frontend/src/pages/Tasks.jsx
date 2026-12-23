@@ -348,11 +348,7 @@ export default function TaskManagement() {
           </div>
 
           {/* TASKS LIST */}
-          {loading ? (
-            <div className="rounded-[32px] border border-dashed border-gray-300 bg-white p-16 text-center shadow-sm">
-              <p className="text-gray-500">Loading tasks...</p>
-            </div>
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="rounded-[32px] border border-dashed border-gray-300 bg-white p-16 text-center shadow-sm">
               <h3 className="mt-5 text-2xl font-bold text-gray-700">No Tasks Found</h3>
               <p className="mt-2 text-gray-400">
