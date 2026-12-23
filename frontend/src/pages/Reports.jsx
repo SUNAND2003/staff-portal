@@ -404,6 +404,47 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     }
   };
 
+  const todayIst = localTodayStr();
+  const calendarMonthStr = (report?.startDate || todayIst).slice(0, 7);
+  const calendarData = useMemo(() => {
+    const [yStr, mStr] = calendarMonthStr.split("-");
+    const year = parseInt(yStr, 10);
+    const month = parseInt(mStr, 10);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+
+    const recordMap = new Map();
+    for (const row of (report?.monthlyData || [])) {
+      const key = row.fullDate || `${year}-${String(month).padStart(2, "0")}-${String(row.date).padStart(2, "0")}`;
+      recordMap.set(key, row);
+    }
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push({ empty: true, key: `empty-${i}` });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const weekday = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+      cells.push({
+        empty: false,
+        key: dateStr,
+        day: d,
+        dateStr,
+        isSunday: weekday === 0,
+        isToday: dateStr === todayIst,
+        isFuture: dateStr > todayIst,
+        record: recordMap.get(dateStr) || null,
+      });
+    }
+    return { monthLabel, cells };
+  }, [calendarMonthStr, report?.monthlyData, todayIst]);
+
   if (loading) return (
     <div className="flex items-center justify-center py-32">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-gray-900" />
@@ -460,47 +501,6 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
 
   const weekBarData = (report?.weeklyData || []).map((d) => ({ label: d.day, value: d.work }));
   const monthBarData = (report?.monthlyData || []).map((d) => ({ label: String(d.date), value: d.hours }));
-
-  const todayIst = localTodayStr();
-  const calendarMonthStr = (report?.startDate || todayIst).slice(0, 7);
-  const calendarData = useMemo(() => {
-    const [yStr, mStr] = calendarMonthStr.split("-");
-    const year = parseInt(yStr, 10);
-    const month = parseInt(mStr, 10);
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-    const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-
-    const recordMap = new Map();
-    for (const row of (report?.monthlyData || [])) {
-      const key = row.fullDate || `${year}-${String(month).padStart(2, "0")}-${String(row.date).padStart(2, "0")}`;
-      recordMap.set(key, row);
-    }
-
-    const cells = [];
-    for (let i = 0; i < firstWeekday; i++) {
-      cells.push({ empty: true, key: `empty-${i}` });
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      const weekday = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
-      cells.push({
-        empty: false,
-        key: dateStr,
-        day: d,
-        dateStr,
-        isSunday: weekday === 0,
-        isToday: dateStr === todayIst,
-        isFuture: dateStr > todayIst,
-        record: recordMap.get(dateStr) || null,
-      });
-    }
-    return { monthLabel, cells };
-  }, [calendarMonthStr, report?.monthlyData, todayIst]);
 
   return (
     <div className="space-y-8">
