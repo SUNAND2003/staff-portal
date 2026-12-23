@@ -347,7 +347,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
     };
   }, [loadReport]);
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!report) return;
     setExporting(true);
     try {
@@ -397,7 +397,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
         ...(report.weeklyData || []).map((d) => [d.day, d.work, d.break]),
       ];
 
-      downloadCsv(rows, `my-report-${filterType}-${localTodayStr()}.csv`);
+      await downloadCsv(rows, `my-report-${filterType}-${localTodayStr()}.xlsx`);
     } finally {
       setExporting(false);
     }

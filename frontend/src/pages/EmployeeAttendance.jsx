@@ -208,7 +208,7 @@ const loadPunchHistory = async () => {
         r.status === "On Leave" && isSundayDate(r.date) ? "Sunday Leave" : r.status,
         r.notes || "",
       ]);
-      downloadCsv(
+      await downloadCsv(
         [
           ["Employee", user?.name || ""],
           ["Employee ID", user?.employeeId || ""],
@@ -218,7 +218,7 @@ const loadPunchHistory = async () => {
           headers,
           ...rows,
         ],
-        `attendance-summary-${filterMonth}.csv`
+        `attendance-summary-${filterMonth}.xlsx`
       );
     } catch (err) {
       console.error("Export error:", err);
@@ -237,7 +237,7 @@ const loadPunchHistory = async () => {
 
       const headers = ["Date", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
       const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: false });
-      downloadCsv(
+      await downloadCsv(
         [
           ["HEXA STAFF PORTAL - MY PUNCH REPORT"],
           ["Employee", `${user?.name || ""} (${user?.employeeId || ""})`],
@@ -248,7 +248,7 @@ const loadPunchHistory = async () => {
           headers,
           ...dailyRows,
         ],
-        `punch-history-${filterMonth}.csv`
+        `punch-history-${filterMonth}.xlsx`
       );
     } catch (err) {
       console.error("Punch export error:", err);
@@ -266,7 +266,7 @@ const loadPunchHistory = async () => {
 
       const headers = ["Date", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
       const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: false });
-      downloadCsv(
+      await downloadCsv(
         [
           ["HEXA STAFF PORTAL - ALL-TIME PUNCH REPORT"],
           ["Employee", `${user?.name || ""} (${user?.employeeId || ""})`],
@@ -276,7 +276,7 @@ const loadPunchHistory = async () => {
           headers,
           ...dailyRows,
         ],
-        `all-time-punch-history.csv`
+        `all-time-punch-history.xlsx`
       );
     } catch (err) {
       console.error("All punch export error:", err);

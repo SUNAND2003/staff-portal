@@ -192,9 +192,9 @@ useEffect(() => {
           isSundayLeave ? "Sunday Leave" : r.status,
         ];
       });
-      downloadCsv(
+      await downloadCsv(
         [["Export Date", exportDate], [], headers, ...rows],
-        `attendance-${todayStr()}.csv`
+        `attendance-${todayStr()}.xlsx`
       );
     } catch (err) {
       console.error("Error exporting:", err);
@@ -252,7 +252,7 @@ useEffect(() => {
       const headers = ["Date", "Employee ID", "Employee Name", "Punch In", "Punch Out", "Break", "Work Hours", "Status"];
       const dailyRows = buildDailyPunchReportRows(punches, { includeEmployee: true });
 
-      downloadCsv(
+      await downloadCsv(
         [
           ["HEXA STAFF PORTAL - PUNCH REPORT"],
           ["Report", headerLabel],
@@ -263,7 +263,7 @@ useEffect(() => {
           headers,
           ...dailyRows,
         ],
-        filename
+        filename.replace(/\.csv$/i, ".xlsx")
       );
     } catch (err) {
       console.error("[PunchExport] error:", err);

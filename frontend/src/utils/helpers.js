@@ -178,23 +178,252 @@ export const csvCell = (val) => {
  */
 export const toCsvRow = (cells = []) => cells.map(csvCell).join(',');
 
+const STATUS_EXCEL_STYLE = {
+  'sunday leave':     { fill: 'FFFEE2E2', font: 'FFB91C1C', border: 'FFFECACA' },
+  'on leave':         { fill: 'FFDBEAFE', font: 'FF1E40AF', border: 'FFBFDBFE' },
+  'leave':            { fill: 'FFDBEAFE', font: 'FF1E40AF', border: 'FFBFDBFE' },
+  'present':          { fill: 'FFD1FAE5', font: 'FF065F46', border: 'FFA7F3D0' },
+  'completed':        { fill: 'FFD1FAE5', font: 'FF065F46', border: 'FFA7F3D0' },
+  'working':          { fill: 'FFDCFCE7', font: 'FF166534', border: 'FFBBF7D0' },
+  'late':             { fill: 'FFFEF3C7', font: 'FF92400E', border: 'FFFDE68A' },
+  'completed (late)': { fill: 'FFFEF3C7', font: 'FF92400E', border: 'FFFDE68A' },
+  'working (late)':   { fill: 'FFFEF3C7', font: 'FF92400E', border: 'FFFDE68A' },
+  'on break':         { fill: 'FFFEF9C3', font: 'FF854D0E', border: 'FFFEF08A' },
+  'break':            { fill: 'FFFEF9C3', font: 'FF854D0E', border: 'FFFEF08A' },
+  'absent':           { fill: 'FFFFE4E6', font: 'FF9F1239', border: 'FFFECDD3' },
+};
+
+const THIN_BORDER = {
+  top:    { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  left:   { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+  right:  { style: 'thin', color: { argb: 'FFE2E8F0' } },
+};
+
 /**
- * Download an array of CSV rows (or strings) with a UTF-8 BOM so Excel opens
- * special characters (e.g. em-dash, IST timestamps) cleanly without garbling.
+ * Build a colorful, styled Excel (.xlsx) workbook buffer from structured report rows.
  */
-export const downloadCsv = (rows, filename) => {
-  const content = rows
-    .map((r) => (Array.isArray(r) ? toCsvRow(r) : String(r)))
-    .join('\r\n');
-  const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+export const buildStyledWorkbookBuffer = async (rows = [], sheetTitle = 'Report') => {
+  const mod = await import('exceljs');
+  const ExcelJS = mod.default || mod;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Hexa Staff Portal';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet(sheetTitle.slice(0, 31), {
+    views: [{ showGridLines: true }],
+  });
+
+  const normalizedRows = rows.map((r) => (Array.isArray(r) ? r : [String(r ?? '')]));
+  const maxCols = Math.max(
+    6,
+    ...normalizedRows.map((r) => (r.length > 1 ? r.length : 1))
+  );
+
+  // Add top brand banner if the first row isn't already a single-cell title
+  const firstIsTitle =
+    normalizedRows.length > 0 &&
+    normalizedRows[0].length === 1 &&
+    String(normalizedRows[0][0] || '').trim().length > 0;
+
+  const finalRows = firstIsTitle
+    ? normalizedRows
+    : [['HEXA STAFF PORTAL - ATTENDANCE REPORT'], ...normalizedRows];
+
+  const colMaxLens = Array(maxCols).fill(12);
+  let activeTableCols = null; // tracks header indices for current table
+
+  finalRows.forEach((cells, idx) => {
+    const isBlank = cells.length === 0 || (cells.length === 1 && String(cells[0] ?? '').trim() === '');
+    if (isBlank) {
+      activeTableCols = null;
+      const blankRow = sheet.addRow([]);
+      blankRow.height = 10;
+      return;
+    }
+
+    const isSingleBanner = cells.length === 1 && String(cells[0] ?? '').trim().length > 0;
+    if (isSingleBanner) {
+      activeTableCols = null;
+      const row = sheet.addRow([String(cells[0])]);
+      const rowNum = row.number;
+      sheet.mergeCells(rowNum, 1, rowNum, maxCols);
+      const cell = row.getCell(1);
+      const isTopBanner = idx === 0;
+      row.height = isTopBanner ? 32 : 24;
+      cell.font = {
+        name: 'Calibri',
+        size: isTopBanner ? 14 : 11,
+        bold: true,
+        color: { argb: 'FFFFFFFF' },
+      };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isTopBanner ? 'FF111827' : 'FF312E81' },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: isTopBanner ? 'center' : 'left',
+        indent: isTopBanner ? 0 : 1,
+      };
+      return;
+    }
+
+    // Check if this row is a table header row
+    const headerKeywords = new Set([
+      'date', 'day', 'status', 'punch in', 'punch out', 'check in', 'check out',
+      'work hours', 'hours', 'hours worked', 'break', 'break hours',
+      'employee id', 'employee name', 'name', 'department',
+    ]);
+    const isTableHeader =
+      cells.length >= 3 &&
+      cells.some((c) => headerKeywords.has(String(c ?? '').trim().toLowerCase()));
+
+    if (isTableHeader) {
+      activeTableCols = cells.map((c) => String(c ?? '').trim().toLowerCase());
+      const row = sheet.addRow(cells.map((c) => (c === null || c === undefined ? '' : c)));
+      row.height = 26;
+      row.eachCell((cell, colNumber) => {
+        const text = String(cell.value ?? '');
+        colMaxLens[colNumber - 1] = Math.max(colMaxLens[colNumber - 1] || 12, text.length + 2);
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2937' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top:    { style: 'thin', color: { argb: 'FF1F2937' } },
+          left:   { style: 'thin', color: { argb: 'FF374151' } },
+          bottom: { style: 'medium', color: { argb: 'FF4F46E5' } },
+          right:  { style: 'thin', color: { argb: 'FF374151' } },
+        };
+      });
+      return;
+    }
+
+    // Metadata key-value row (not inside a multi-col table)
+    if (!activeTableCols && cells.length <= 4) {
+      const row = sheet.addRow(cells.map((c) => (c === null || c === undefined ? '' : c)));
+      row.height = 21;
+      row.eachCell((cell, colNumber) => {
+        const text = String(cell.value ?? '');
+        colMaxLens[colNumber - 1] = Math.max(colMaxLens[colNumber - 1] || 12, text.length);
+        const isKeyCol = colNumber % 2 === 1;
+        cell.font = {
+          name: 'Calibri',
+          size: 10.5,
+          bold: isKeyCol,
+          color: { argb: isKeyCol ? 'FF334155' : 'FF0F172A' },
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isKeyCol ? 'FFEEF2FF' : 'FFF8FAFC' },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        cell.border = THIN_BORDER;
+      });
+      return;
+    }
+
+    // Regular table data row
+    const row = sheet.addRow(cells.map((c) => (c === null || c === undefined ? '' : c)));
+    row.height = 22;
+    const isEven = row.number % 2 === 0;
+    const zebraFill = isEven ? 'FFFFFFFF' : 'FFF8FAFC';
+
+    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      const text = String(cell.value ?? '');
+      colMaxLens[colNumber - 1] = Math.max(colMaxLens[colNumber - 1] || 12, text.length);
+
+      const headerName = activeTableCols ? activeTableCols[colNumber - 1] || '' : '';
+      const lowerVal = text.trim().toLowerCase();
+      const statusTheme = headerName === 'status' ? STATUS_EXCEL_STYLE[lowerVal] : null;
+
+      if (statusTheme) {
+        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: statusTheme.font } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusTheme.fill } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = {
+          top:    { style: 'thin', color: { argb: statusTheme.border } },
+          left:   { style: 'thin', color: { argb: statusTheme.border } },
+          bottom: { style: 'thin', color: { argb: statusTheme.border } },
+          right:  { style: 'thin', color: { argb: statusTheme.border } },
+        };
+      } else {
+        const isHoursCol =
+          headerName === 'work hours' ||
+          headerName === 'hours' ||
+          headerName === 'hours worked';
+        const isCenteredCol =
+          headerName === 'date' ||
+          headerName === 'day' ||
+          headerName === 'employee id' ||
+          headerName === 'punch in' ||
+          headerName === 'punch out' ||
+          headerName === 'check in' ||
+          headerName === 'check out' ||
+          headerName === 'break' ||
+          isHoursCol;
+
+        cell.font = {
+          name: 'Calibri',
+          size: 10.5,
+          bold: isHoursCol,
+          color: { argb: isHoursCol ? 'FF4338CA' : 'FF1E293B' },
+        };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraFill } };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: isCenteredCol ? 'center' : 'left',
+          indent: isCenteredCol ? 0 : 1,
+        };
+        cell.border = THIN_BORDER;
+      }
+    });
+  });
+
+  // Auto-fit column widths cleanly
+  for (let i = 0; i < maxCols; i++) {
+    sheet.getColumn(i + 1).width = Math.min(44, Math.max(14, (colMaxLens[i] || 12) + 5));
+  }
+
+  return workbook.xlsx.writeBuffer();
+};
+
+/**
+ * Download report rows as a colorful, formatted Excel (.xlsx) workbook
+ * (falls back to UTF-8 BOM CSV if workbook generation fails).
+ */
+export const downloadCsv = async (rows, filename) => {
+  try {
+    const buffer = await buildStyledWorkbookBuffer(rows);
+    const xlsxName = String(filename || 'report.xlsx').replace(/\.csv$/i, '.xlsx');
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = xlsxName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    console.warn('Excel export fallback to CSV:', err);
+    const content = rows
+      .map((r) => (Array.isArray(r) ? toCsvRow(r) : String(r)))
+      .join('\r\n');
+    const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 };
 
 /**
