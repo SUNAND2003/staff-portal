@@ -123,7 +123,9 @@ useEffect(() => {
         if (r.status === "on_leave") {
           displayStatus = "On Leave";
         } else if (r.status === "absent") {
-          displayStatus = "Absent";
+          const recDate = typeof r.date === "string" ? r.date.slice(0, 10) : "";
+          const noPunchPast = !r.checkIn && !r.checkOut && !r.statusOverridden && recDate && recDate < todayIst;
+          displayStatus = noPunchPast ? "On Leave" : "Absent";
         } else if (r.status === "on_break") {
           late = (typeof r.lateCutoffMinutes === "number" || r.statusOverridden)
             ? Boolean(r.isLate)
@@ -471,6 +473,14 @@ const loadPunchHistory = async () => {
                     }
 
                     const status = cell.record?.status || null;
+                    const isNoPunchPastDay =
+                      !cell.isFuture &&
+                      !cell.isToday &&
+                      (!cell.record ||
+                        (!cell.record.checkIn &&
+                          !cell.record.checkOut &&
+                          !(cell.record.statusOverridden && status === "Absent")));
+
                     let cellCls = "border-gray-100 bg-slate-50/70 text-gray-500 hover:bg-slate-100";
                     let label = "";
 
@@ -486,12 +496,12 @@ const loadPunchHistory = async () => {
                     } else if (status === "On Break") {
                       cellCls = "border-yellow-200 bg-yellow-100 text-yellow-800 hover:bg-yellow-200/70";
                       label = "Break";
-                    } else if (status === "On Leave") {
+                    } else if (status === "On Leave" || isNoPunchPastDay) {
                       cellCls = "border-blue-200 bg-blue-100 text-blue-800 hover:bg-blue-200/70";
                       label = "Leave";
-                    } else if (status === "Absent" || (!cell.isFuture && !cell.isToday && !cell.record)) {
+                    } else if (status === "Absent") {
                       cellCls = "border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200/70";
-                      label = status ? "Absent" : "";
+                      label = "Absent";
                     } else if (cell.isFuture) {
                       cellCls = "border-gray-100 bg-white text-gray-300";
                     }
@@ -519,11 +529,11 @@ const loadPunchHistory = async () => {
                             className={`mt-1 h-1.5 w-1.5 rounded-full sm:hidden ${
                               cell.isSunday
                                 ? "bg-red-500"
-                                : status === "Present"
+                                : label === "Present"
                                   ? "bg-emerald-600"
-                                  : status === "Late"
+                                  : label === "Late"
                                     ? "bg-amber-500"
-                                    : status === "On Leave"
+                                    : label === "Leave"
                                       ? "bg-blue-500"
                                       : "bg-slate-400"
                             }`}
@@ -550,9 +560,19 @@ const loadPunchHistory = async () => {
                         </span>
                       )}
                       {!selectedDay.isSunday && !selectedDay.record && (
-                        <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-                          {selectedDay.isFuture ? "Upcoming" : "No Record"}
-                        </span>
+                        selectedDay.isFuture ? (
+                          <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                            Upcoming
+                          </span>
+                        ) : selectedDay.isToday ? (
+                          <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                            No Punch Yet
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-700 border border-blue-200">
+                            On Leave (No Punch In / Out)
+                          </span>
+                        )
                       )}
                     </div>
                     {selectedDay.record && (
