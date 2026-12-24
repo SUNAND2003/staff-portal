@@ -253,6 +253,13 @@ exports.getAllAttendance = async (req, res) => {
         if (!r.employee) return false;
         if (r.employee.role === 'admin' || r.employee.role === 'superadmin') return false;
         if (department && r.employee.department !== department) return false;
+        if (
+          employeeId &&
+          r.employee.employeeId !== employeeId &&
+          String(r.employee._id) !== String(employeeId)
+        ) {
+          return false;
+        }
         return true;
       })
       .map((r) => ({
