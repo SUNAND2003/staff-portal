@@ -247,7 +247,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
           return noPunchPast ? "on_leave" : "absent";
         }
         if (row.checkIn) {
-          const late = (typeof row.lateCutoffMinutes === "number" || row.statusOverridden)
+          const late = row.statusOverridden
             ? Boolean(row.isLate)
             : isLateCheckIn(row.checkIn);
           return late ? "late" : "present";
@@ -1178,7 +1178,7 @@ function AdminReportView({ filterType, startDate, endDate }) {
                 const empId   = item.employeeId                                || "—";
                 const late    = (item.status === "absent" || item.status === "on_leave")
                   ? false
-                  : (typeof item.lateCutoffMinutes === "number" || item.statusOverridden)
+                  : item.statusOverridden
                     ? Boolean(item.isLate)
                     : isLateCheckIn(item.checkIn);
                 const isSundayLeave = item.status === "on_leave" && isSundayDate(item.date || item.checkIn);

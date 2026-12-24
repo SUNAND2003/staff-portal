@@ -135,14 +135,16 @@ export const mapAttendanceRecord = (r) => {
   const empId      = r.employeeId      || empObj.employeeId               || "—";
   const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
-  // Respect backend-normalized late status (WorkingHours + manual overrides); fallback to 10:00 AM IST
+  // Derive late strictly from check-in after 10:00 AM IST unless manually overridden by admin
   let displayStatus = STATUS_MAP[r.status] || "Absent";
   let late = false;
   if (displayStatus !== "Absent" && displayStatus !== "On Leave") {
-    if (typeof r.lateCutoffMinutes === "number" || r.statusOverridden) {
+    if (r.statusOverridden) {
       late = Boolean(r.isLate);
+    } else if (r.checkIn) {
+      late = isLateCheckIn(r.checkIn);
     } else {
-      late = r.checkIn ? isLateCheckIn(r.checkIn) : Boolean(r.isLate);
+      late = Boolean(r.isLate);
     }
   }
   if (late && displayStatus === "Present") displayStatus = "Late";
