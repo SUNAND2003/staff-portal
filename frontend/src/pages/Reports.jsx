@@ -697,10 +697,6 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
               <span className="h-3 w-3 rounded-md bg-blue-400 border border-blue-500" />
               Leave
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-md bg-slate-200 border border-slate-300" />
-              Absent
-            </span>
           </div>
         </div>
 
