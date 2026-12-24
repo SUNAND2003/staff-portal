@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import AdminSidebar from "../layouts/AdminSidebar";
 import useAuthStore from "../store/authStore";
 import { getAvatarUrl, downloadCsv, isSundayDate, buildDailyPunchReportRows } from "../utils/helpers";
-import { mapAttendanceRecord, getCompletedHours } from "../utils/adminData";
+import { mapAttendanceRecord, getCompletedHours, isLateCheckIn } from "../utils/adminData";
 import { Radio, Search, RefreshCw, Menu, Download, Calendar, User, X, Clock, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { attendanceAPI, punchAPI, employeeAPI } from "../services/api";
 const ACTION_STYLE = {
@@ -74,6 +74,7 @@ export default function AdminAttendance() {
     return ist.slice(0, 7);
   });
   const [calRecords,           setCalRecords]           = useState([]);
+  const [calPunches,           setCalPunches]           = useState([]);
   const [calSelectedDay,       setCalSelectedDay]       = useState(null);
   const empDropRef = useRef(null);
   const feedRef    = useRef(null);
@@ -151,6 +152,7 @@ useEffect(() => {
 const loadCalendarAttendance = useCallback(async () => {
   if (!calEmployeeId || !calMonth) {
     setCalRecords([]);
+    setCalPunches([]);
     return;
   }
   try {
@@ -160,12 +162,34 @@ const loadCalendarAttendance = useCallback(async () => {
     const lastDay = new Date(year, month, 0).getDate();
     const from = `${yStr}-${mStr}-01`;
     const to = `${yStr}-${mStr}-${String(lastDay).padStart(2, "0")}`;
-    const raw = await attendanceAPI.getAllAttendance({ from, to, employeeId: calEmployeeId });
-    const mapped = (Array.isArray(raw) ? raw : raw?.records || raw?.attendance || []).map(mapAttendanceRecord);
-    setCalRecords(mapped);
+
+    const [attRes, punchRes] = await Promise.all([
+      attendanceAPI.getAllAttendance({ from, to, employeeId: calEmployeeId }).catch(() => []),
+      punchAPI.getAllPunches({ startDate: from, endDate: to, employeeId: calEmployeeId, limit: 1000 }).catch(() => ({ punches: [] })),
+    ]);
+
+    const rawList = Array.isArray(attRes) ? attRes : attRes?.records || attRes?.attendance || [];
+    const empRecords = rawList
+      .filter((r) => {
+        const empObj = r.employee && typeof r.employee === "object" ? r.employee : {};
+        const rEmpId = r.employeeId || empObj.employeeId || "";
+        const rObjId = empObj._id || (typeof r.employee === "string" ? r.employee : "");
+        return rEmpId === calEmployeeId || String(rObjId) === String(calEmployeeId);
+      })
+      .map(mapAttendanceRecord);
+
+    const punchList = (Array.isArray(punchRes?.punches) ? punchRes.punches : []).filter((p) => {
+      const pEmpId = p.employeeId || "";
+      const pObjId = typeof p.employee === "object" ? p.employee?._id : p.employee;
+      return pEmpId === calEmployeeId || String(pObjId) === String(calEmployeeId);
+    });
+
+    setCalRecords(empRecords);
+    setCalPunches(punchList);
   } catch (err) {
     console.error("Failed to load employee calendar:", err);
     setCalRecords([]);
+    setCalPunches([]);
   }
 }, [calEmployeeId, calMonth]);
 
@@ -364,6 +388,45 @@ useEffect(() => {
       if (key) recordMap.set(key, rec);
     }
 
+    const punchByDate = new Map();
+    for (const p of calPunches) {
+      const key =
+        p.date ||
+        (p.timestamp ? new Date(p.timestamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
+      if (!key) continue;
+      if (!punchByDate.has(key)) punchByDate.set(key, []);
+      punchByDate.get(key).push(p);
+    }
+    for (const [key, list] of punchByDate.entries()) {
+      list.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      if (!recordMap.has(key)) {
+        const firstIn = list.find((e) => e.action === "Punch In");
+        const lastOut = [...list].reverse().find((e) => e.action === "Punch Out");
+        if (firstIn || lastOut) {
+          const late = firstIn ? isLateCheckIn(firstIn.timestamp) : false;
+          let hoursDisplay = "—";
+          if (firstIn && lastOut) {
+            const sec = Math.max(0, Math.floor((new Date(lastOut.timestamp) - new Date(firstIn.timestamp)) / 1000));
+            hoursDisplay = `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+          }
+          recordMap.set(key, {
+            date: key,
+            status: firstIn ? (late ? "Late" : "Present") : "Present",
+            checkIn: firstIn ? fmtTime(firstIn.timestamp) : "—",
+            checkOut: lastOut ? fmtTime(lastOut.timestamp) : "—",
+            hours: hoursDisplay,
+            _raw: { checkIn: firstIn?.timestamp || null, checkOut: lastOut?.timestamp || null },
+          });
+        }
+      } else {
+        const rec = recordMap.get(key);
+        const firstIn = list.find((e) => e.action === "Punch In");
+        const lastOut = [...list].reverse().find((e) => e.action === "Punch Out");
+        if (rec.checkIn === "—" && firstIn) rec.checkIn = fmtTime(firstIn.timestamp);
+        if (rec.checkOut === "—" && lastOut) rec.checkOut = fmtTime(lastOut.timestamp);
+      }
+    }
+
     const cells = [];
     for (let i = 0; i < firstWeekday; i++) {
       cells.push({ empty: true, key: `empty-${i}` });
@@ -381,9 +444,10 @@ useEffect(() => {
       const isToday = dateStr === todayIst;
       const isFuture = dateStr > todayIst;
       const record = recordMap.get(dateStr) || null;
+      const dayPunches = punchByDate.get(dateStr) || [];
       const raw = record?._raw || {};
       const status = record?.status || null;
-      const hasPunch = Boolean(raw.checkIn || raw.checkOut);
+      const hasPunch = Boolean(raw.checkIn || raw.checkOut || dayPunches.length > 0);
       const isNoPunchPast =
         !isFuture &&
         !isToday &&
@@ -404,6 +468,7 @@ useEffect(() => {
         isFuture,
         isNoPunchPast,
         record,
+        dayPunches,
       });
     }
 
@@ -412,7 +477,12 @@ useEffect(() => {
       cells,
       summary: { presentCount, lateCount, leaveCount, sundayCount },
     };
-  }, [calMonth, calRecords, todayIst]);
+  }, [calMonth, calRecords, calPunches, todayIst]);
+
+  const calDailyRows = useMemo(
+    () => buildDailyPunchReportRows(calPunches, { includeEmployee: false }),
+    [calPunches]
+  );
 
   const activeCalEmployee = employeeList.find((e) => e.id === calEmployeeId) || null;
 
@@ -1151,8 +1221,8 @@ useEffect(() => {
                             key={cell.key}
                             type="button"
                             onClick={() => setCalSelectedDay(isSelected ? null : cell)}
-                            title={`${cell.dateStr}${label ? ` · ${label}` : ""}`}
-                            className={`relative flex h-12 sm:h-16 flex-col items-center justify-center rounded-xl sm:rounded-2xl border p-1 transition-all cursor-pointer ${cellCls} ${
+                            title={`${cell.dateStr}${label ? ` · ${label}` : ""}${cell.record?.checkIn && cell.record.checkIn !== "—" ? ` · In: ${cell.record.checkIn}` : ""}${cell.record?.checkOut && cell.record.checkOut !== "—" ? ` · Out: ${cell.record.checkOut}` : ""}`}
+                            className={`relative flex h-14 sm:h-20 flex-col items-center justify-center rounded-xl sm:rounded-2xl border p-1 transition-all cursor-pointer ${cellCls} ${
                               cell.isToday ? "ring-2 ring-gray-900 ring-offset-1" : ""
                             } ${isSelected ? "scale-[1.03] shadow-md ring-2 ring-indigo-500" : ""}`}
                           >
@@ -1160,6 +1230,11 @@ useEffect(() => {
                             {label && (
                               <span className="mt-1 hidden sm:inline-block text-[10px] font-bold leading-none truncate max-w-full px-1">
                                 {label}
+                              </span>
+                            )}
+                            {cell.record?.checkIn && cell.record.checkIn !== "—" && (
+                              <span className="mt-0.5 hidden sm:inline-block text-[9px] font-mono font-semibold opacity-80 leading-none truncate max-w-full px-0.5">
+                                {cell.record.checkIn}
                               </span>
                             )}
                             {label && (
@@ -1183,40 +1258,112 @@ useEffect(() => {
                     </div>
 
                     {calSelectedDay && (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm">
-                        <div className="flex items-center gap-2 font-bold text-gray-900">
-                          <span>{fmtDate(calSelectedDay.dateStr)}</span>
-                          {calSelectedDay.isSunday ? (
-                            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
-                              Sunday Leave
-                            </span>
-                          ) : calSelectedDay.record ? (
-                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${STATUS_STYLE[calSelectedDay.record.status] || STATUS_STYLE.Absent}`}>
-                              {calSelectedDay.record.status}
-                            </span>
-                          ) : calSelectedDay.isFuture ? (
-                            <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-                              Upcoming
-                            </span>
-                          ) : calSelectedDay.isToday ? (
-                            <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-                              No Punch Yet
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-700 border border-blue-200">
-                              On Leave (No Punch In / Out)
-                            </span>
+                      <div className="mt-4 space-y-2.5 rounded-2xl border border-gray-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-bold text-gray-900">
+                            <span>{fmtDate(calSelectedDay.dateStr)}</span>
+                            {calSelectedDay.isSunday ? (
+                              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
+                                Sunday Leave
+                              </span>
+                            ) : calSelectedDay.record ? (
+                              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${STATUS_STYLE[calSelectedDay.record.status] || STATUS_STYLE.Absent}`}>
+                                {calSelectedDay.record.status}
+                              </span>
+                            ) : calSelectedDay.isFuture ? (
+                              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                                Upcoming
+                              </span>
+                            ) : calSelectedDay.isToday ? (
+                              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                                No Punch Yet
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-700 border border-blue-200">
+                                On Leave (No Punch In / Out)
+                              </span>
+                            )}
+                          </div>
+                          {calSelectedDay.record && (
+                            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-gray-600">
+                              <span>In: <strong className="font-mono text-gray-900">{calSelectedDay.record.checkIn}</strong></span>
+                              <span>Out: <strong className="font-mono text-gray-900">{calSelectedDay.record.checkOut}</strong></span>
+                              <span>Hours: <strong className="text-indigo-600">{calSelectedDay.record.hours || "--"}</strong></span>
+                            </div>
                           )}
                         </div>
-                        {calSelectedDay.record && (
-                          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-gray-600">
-                            <span>In: <strong className="font-mono text-gray-900">{calSelectedDay.record.checkIn}</strong></span>
-                            <span>Out: <strong className="font-mono text-gray-900">{calSelectedDay.record.checkOut}</strong></span>
-                            <span>Hours: <strong className="text-indigo-600">{calSelectedDay.record.hours || "--"}</strong></span>
+                        {calSelectedDay.dayPunches?.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 pt-2">
+                            {calSelectedDay.dayPunches.map((p, idx) => {
+                              const meta = ACTION_STYLE[p.action] || ACTION_STYLE["Punch In"];
+                              return (
+                                <span
+                                  key={p._id || idx}
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${meta.pill}`}
+                                >
+                                  <span>{p.action}:</span>
+                                  <span className="font-mono">{fmtTime(p.timestamp)}</span>
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
                     )}
+
+                    {/* Selected Employee Monthly Punches Summary (Downside) */}
+                    <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-slate-50 px-4 py-3">
+                        <h3 className="text-xs sm:text-sm font-black text-gray-900">
+                          {activeCalEmployee ? `${activeCalEmployee.name}'s Punches` : "Employee Punches"} · {employeeCalendar.monthLabel}
+                        </h3>
+                        <span className="text-[11px] font-bold text-gray-500">
+                          {calDailyRows.length} punched {calDailyRows.length === 1 ? "day" : "days"}
+                        </span>
+                      </div>
+                      {calDailyRows.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-gray-400">
+                          No punches recorded for this employee in {employeeCalendar.monthLabel}.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="border-b border-gray-100 bg-slate-50/60">
+                                {["Date", "Punch In", "Punch Out", "Break", "Work Hours", "Status"].map((h) => (
+                                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                                    {h}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                              {calDailyRows.map((row, idx) => (
+                                <tr key={idx} className="hover:bg-slate-50">
+                                  <td className="px-4 py-2.5 font-semibold text-gray-900 whitespace-nowrap">{row[0]}</td>
+                                  <td className="px-4 py-2.5 font-mono text-gray-700 whitespace-nowrap">{row[1]}</td>
+                                  <td className="px-4 py-2.5 font-mono text-gray-700 whitespace-nowrap">{row[2]}</td>
+                                  <td className="px-4 py-2.5 font-mono text-gray-500 whitespace-nowrap">{row[3]}</td>
+                                  <td className="px-4 py-2.5 font-bold text-indigo-600 whitespace-nowrap">{row[4]}</td>
+                                  <td className="px-4 py-2.5 whitespace-nowrap">
+                                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                      row[5].includes("Sunday")   ? "bg-red-100 text-red-700"         :
+                                      row[5].includes("Late")     ? "bg-amber-100 text-amber-700"     :
+                                      row[5].includes("Break")    ? "bg-yellow-100 text-yellow-700"   :
+                                      row[5].includes("Leave")    ? "bg-blue-100 text-blue-700"       :
+                                      row[5].includes("Absent")   ? "bg-slate-100 text-slate-600"     :
+                                      "bg-emerald-100 text-emerald-700"
+                                    }`}>
+                                      {row[5]}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
