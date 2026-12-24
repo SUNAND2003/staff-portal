@@ -135,14 +135,12 @@ export const mapAttendanceRecord = (r) => {
   const empId      = r.employeeId      || empObj.employeeId               || "—";
   const avatar     = empObj.avatarUrl  || empObj.avatar   || r.avatarUrl  || r.avatar || null;
 
-  // Derive late strictly from check-in after 10:00 AM IST unless manually overridden by admin
+  // Strictly show Late only after 10:00 AM IST (allow admin override from Late -> Present)
   let displayStatus = STATUS_MAP[r.status] || "Absent";
   let late = false;
   if (displayStatus !== "Absent" && displayStatus !== "On Leave") {
-    if (r.statusOverridden) {
-      late = Boolean(r.isLate);
-    } else if (r.checkIn) {
-      late = isLateCheckIn(r.checkIn);
+    if (r.checkIn) {
+      late = isLateCheckIn(r.checkIn) && !(r.statusOverridden && !r.isLate);
     } else {
       late = Boolean(r.isLate);
     }

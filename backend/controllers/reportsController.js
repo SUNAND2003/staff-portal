@@ -13,8 +13,10 @@ const isRecordPresent = (r) =>
 
 const isRecordLate = (r, cutoffMinutes = 10 * 60) => {
   if (r.status === 'absent' || r.status === 'on_leave') return false;
-  if (r.statusOverridden) return Boolean(r.isLate);
-  return r.checkIn ? isLateCheckIn(r.checkIn, cutoffMinutes) : Boolean(r.isLate);
+  if (r.checkIn) {
+    return isLateCheckIn(r.checkIn, cutoffMinutes) && !(r.statusOverridden && !r.isLate);
+  }
+  return Boolean(r.isLate);
 };
 
 // ─── GET /api/reports  ────────────────────────────────────────────────────────

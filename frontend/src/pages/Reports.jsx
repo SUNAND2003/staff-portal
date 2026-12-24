@@ -247,9 +247,7 @@ function EmployeeReportView({ filterType, startDate, endDate }) {
           return noPunchPast ? "on_leave" : "absent";
         }
         if (row.checkIn) {
-          const late = row.statusOverridden
-            ? Boolean(row.isLate)
-            : isLateCheckIn(row.checkIn);
+          const late = isLateCheckIn(row.checkIn) && !(row.statusOverridden && !row.isLate);
           return late ? "late" : "present";
         }
         if (!row.rawStatus && dateStr && dateStr < todayIst) {
@@ -1178,9 +1176,9 @@ function AdminReportView({ filterType, startDate, endDate }) {
                 const empId   = item.employeeId                                || "—";
                 const late    = (item.status === "absent" || item.status === "on_leave")
                   ? false
-                  : item.statusOverridden
-                    ? Boolean(item.isLate)
-                    : isLateCheckIn(item.checkIn);
+                  : item.checkIn
+                    ? isLateCheckIn(item.checkIn) && !(item.statusOverridden && !item.isLate)
+                    : Boolean(item.isLate);
                 const isSundayLeave = item.status === "on_leave" && isSundayDate(item.date || item.checkIn);
                 const statusKey = item.status === "working" && late ? "late" : item.status;
                 const badge   = isSundayLeave
